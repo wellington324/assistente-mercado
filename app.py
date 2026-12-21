@@ -178,6 +178,62 @@ def api_produto_por_nome(nome):
     return jsonify({"nome": n, "preco": preco, "quantidade": quantidade})
 
 
+@app.route("/api/vender", methods=["POST"])
+def api_vender():
+    dados = request.get_json()
+    nome = dados.get("nome")
+    quantidade = dados.get("quantidade")
+
+    if not quantidade or quantidade <= 0:
+        return jsonify({"erro": "Quantidade inválida."}), 400
+
+    conexao = sqlite3.connect(DB_PATH)
+    cursor = conexao.cursor()
+
+    cursor.execute(
+        "SELECT preco, quantidade FROM produtos WHERE nome = ?",
+        (nome,),
+    )
+    resultado = cursor.fetchone()
+
+    if resultado is None:
+        conexao.close()
+        return jsonify({"erro": "Produto não encontrado."}), 404
+
+    preco, estoque = resultado
+
+    if quantidade > estoque:
+        conexao.close()
+        return jsonify({"erro": "Estoque insuficiente."}), 400
+
+    cursor.execute(
+        "UPDATE produtos SET quantidade = quantidade - ? WHERE nome = ?",
+        (quantidade, nome),
+    )
+
+    cursor.execute("INSERT OR IGNORE INTO caixa (id, valor) VALUES (1, 0)")
+    cursor.execute(
+        "UPDATE caixa SET valor = valor + ? WHERE id = 1",
+        (preco * quantidade,),
+    )
+    conexao.commit()
+
+    cursor.execute("SELECT valor FROM caixa WHERE id = 1")
+    caixa_atualizado = cursor.fetchone()[0]
+    conexao.close()
+
+    total = preco * quantidade
+    return jsonify(
+        {
+            "mensagem": "Venda realizada.",
+            "produto": nome,
+            "quantidade": quantidade,
+            "total": total,
+            "caixa": caixa_atualizado,
+        }
+    )
+
+
 @app.route("/api/caixa", methods=["GET"])
 def api_caixa():
     return jsonify({"caixa": ler_caixa()})
