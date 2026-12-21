@@ -20,10 +20,23 @@ def ler_produtos():
     return produtos
 
 
+def ler_caixa():
+    conexao = sqlite3.connect(DB_PATH)
+    cursor = conexao.cursor()
+    cursor.execute("CREATE TABLE IF NOT EXISTS caixa (id INTEGER PRIMARY KEY, valor REAL)")
+    cursor.execute("INSERT OR IGNORE INTO caixa (id, valor) VALUES (1, 0)")
+    conexao.commit()
+    cursor.execute("SELECT valor FROM caixa WHERE id = 1")
+    valor = cursor.fetchone()[0]
+    conexao.close()
+    return valor
+
+
 @app.route("/")
 def index():
     produtos = ler_produtos()
-    return render_template("index.html", produtos=produtos)
+    caixa = ler_caixa()
+    return render_template("index.html", produtos=produtos, caixa=caixa)
 
 
 @app.route("/vender", methods=["POST"])
@@ -64,6 +77,32 @@ def vender():
     conexao.close()
 
     flash("Venda realizada.")
+    return redirect(url_for("index"))
+
+
+@app.route("/cadastrar", methods=["POST"])
+def cadastrar():
+    nome = request.form.get("nome")
+    preco = float(request.form.get("preco", 0))
+    quantidade = int(request.form.get("quantidade", 0))
+
+    conexao = sqlite3.connect(DB_PATH)
+    cursor = conexao.cursor()
+
+    cursor.execute("SELECT id FROM produtos WHERE nome = ?", (nome,))
+    if cursor.fetchone() is not None:
+        flash("Produto já cadastrado.")
+        conexao.close()
+        return redirect(url_for("index"))
+
+    cursor.execute(
+        "INSERT INTO produtos (nome, preco, quantidade) VALUES (?, ?, ?)",
+        (nome, preco, quantidade),
+    )
+    conexao.commit()
+    conexao.close()
+
+    flash("Produto cadastrado.")
     return redirect(url_for("index"))
 
 

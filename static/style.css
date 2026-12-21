@@ -95,3 +95,49 @@ td:nth-child(3) {
     color: #1a3a5c;
     font-weight: bold;
 }
+
+.caixa {
+    text-align: center;
+    font-size: 1.2em;
+    font-weight: bold;
+    color: #1a3a5c;
+    margin-bottom: 25px;
+}
+
+.form-cadastro {
+    max-width: 600px;
+    margin: 0 auto 30px auto;
+    background: #fff;
+    padding: 20px;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: flex-end;
+}
+
+.form-cadastro label {
+    font-weight: bold;
+    color: #1a3a5c;
+}
+
+.form-cadastro input {
+    padding: 8px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+}
+
+.form-cadastro button {
+    padding: 8px 16px;
+    background: #2e7d32;
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.form-cadastro button:hover {
+    background: #1b5e20;
+}

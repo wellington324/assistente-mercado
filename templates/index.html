@@ -8,6 +8,8 @@
 <body>
     <h1>Produtos</h1>
 
+    <p class="caixa">Caixa do dia: R$ {{ '%.2f' % caixa }}</p>
+
     {% with messages = get_flashed_messages() %}
     {% if messages %}
         <div class="msgs">
@@ -22,6 +24,13 @@
         <label>Produto: <input type="text" name="nome" required></label>
         <label>Quantidade: <input type="number" name="quantidade" min="1" required></label>
         <button type="submit">Vender</button>
+    </form>
+
+    <form action="{{ url_for('cadastrar') }}" method="post" class="form-cadastro">
+        <label>Nome: <input type="text" name="nome" required></label>
+        <label>Preço: <input type="number" name="preco" step="0.01" min="0" required></label>
+        <label>Quantidade: <input type="number" name="quantidade" min="0" required></label>
+        <button type="submit">Cadastrar</button>
     </form>
 
     <table border="1" cellpadding="8" cellspacing="0">
