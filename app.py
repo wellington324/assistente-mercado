@@ -3,7 +3,7 @@ import sqlite3
 from flask import Flask, render_template, request, redirect, url_for, flash, jsonify
 
 app = Flask(__name__)
-app.secret_key = "mercado-web"
+app.secret_key = os.environ.get("FLASK_SECRET_KEY", "dev-local-only")
 
 DB_PATH = os.path.join(
     os.path.dirname(os.path.abspath(__file__)),
