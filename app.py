@@ -271,5 +271,51 @@ def api_perguntar():
 def api_caixa():
     return jsonify({"caixa": ler_caixa()})
 
+
+def inicializar_banco():
+    conexao = sqlite3.connect(DB_PATH)
+    cursor = conexao.cursor()
+
+    cursor.execute(
+        "CREATE TABLE IF NOT EXISTS produtos ("
+        "id INTEGER PRIMARY KEY, "
+        "nome TEXT, "
+        "preco REAL, "
+        "quantidade INTEGER)"
+    )
+    cursor.execute(
+        "CREATE TABLE IF NOT EXISTS caixa ("
+        "id INTEGER PRIMARY KEY, "
+        "valor REAL)"
+    )
+    cursor.execute(
+        "INSERT OR IGNORE INTO caixa (id, valor) VALUES (1, 0)"
+    )
+
+    cursor.execute("SELECT COUNT(*) FROM produtos")
+    if cursor.fetchone()[0] == 0:
+        produtos_iniciais = [
+            ("arroz", 25.90, 25),
+            ("feijão", 8.50, 15),
+            ("leite", 5.99, 15),
+            ("macarrão", 4.50, 30),
+            ("açúcar", 3.99, 25),
+            ("sal", 2.50, 40),
+            ("óleo", 7.99, 15),
+            ("café", 12.99, 10),
+            ("chá", 6.50, 20),
+            ("biscoito", 4.99, 30),
+            ("refrigerante", 6.50, 24),
+        ]
+        cursor.executemany(
+            "INSERT INTO produtos (nome, preco, quantidade) VALUES (?, ?, ?)",
+            produtos_iniciais,
+        )
+
+    conexao.commit()
+    conexao.close()
+
+
 if __name__ == "__main__":
+    inicializar_banco()
     app.run(debug=True)
