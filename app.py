@@ -161,6 +161,23 @@ def api_produtos():
     conexao.close()
     return jsonify(produtos)
 
+
+@app.route("/api/produtos/<nome>", methods=["GET"])
+def api_produto_por_nome(nome):
+    conexao = sqlite3.connect(DB_PATH)
+    cursor = conexao.cursor()
+    cursor.execute(
+        "SELECT nome, preco, quantidade FROM produtos WHERE nome = ?",
+        (nome,),
+    )
+    resultado = cursor.fetchone()
+    conexao.close()
+    if resultado is None:
+        return jsonify({"erro": "Produto não encontrado."}), 404
+    n, preco, quantidade = resultado
+    return jsonify({"nome": n, "preco": preco, "quantidade": quantidade})
+
+
 @app.route("/api/caixa", methods=["GET"])
 def api_caixa():
     return jsonify({"caixa": ler_caixa()})
