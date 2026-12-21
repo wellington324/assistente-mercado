@@ -43,6 +43,34 @@
         <button type="submit" onclick="return confirm('Tem certeza que deseja fechar o caixa e zerar o valor?')">Fechar caixa</button>
     </form>
 
+    <section class="assistente">
+        <h2>Assistente do Mercado</h2>
+        <div class="form-assistente">
+            <input type="text" id="pergunta" placeholder="Digite sua pergunta...">
+            <button type="button" onclick="perguntar()">Perguntar</button>
+        </div>
+        <div id="resposta" class="resposta"></div>
+    </section>
+
+    <script>
+    async function perguntar() {
+        const texto = document.getElementById('pergunta').value;
+        const respostaDiv = document.getElementById('resposta');
+        respostaDiv.textContent = 'Processando...';
+        try {
+            const r = await fetch('/api/perguntar', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ pergunta: texto }),
+            });
+            const data = await r.json();
+            respostaDiv.textContent = data.resposta || '';
+        } catch (e) {
+            respostaDiv.textContent = 'Erro ao consultar o assistente.';
+        }
+    }
+    </script>
+
     <table border="1" cellpadding="8" cellspacing="0">
         <thead>
             <tr>
