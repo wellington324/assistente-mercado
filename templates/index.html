@@ -33,6 +33,16 @@
         <button type="submit">Cadastrar</button>
     </form>
 
+    <form action="{{ url_for('entrada') }}" method="post" class="form-entrada">
+        <label>Produto: <input type="text" name="nome" required></label>
+        <label>Quantidade que chegou: <input type="number" name="quantidade" min="1" required></label>
+        <button type="submit">Entrada de estoque</button>
+    </form>
+
+    <form action="{{ url_for('fechar_caixa') }}" method="post" class="form-fechar">
+        <button type="submit" onclick="return confirm('Tem certeza que deseja fechar o caixa e zerar o valor?')">Fechar caixa</button>
+    </form>
+
     <table border="1" cellpadding="8" cellspacing="0">
         <thead>
             <tr>

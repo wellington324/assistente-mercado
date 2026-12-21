@@ -106,5 +106,49 @@ def cadastrar():
     return redirect(url_for("index"))
 
 
+@app.route("/entrada", methods=["POST"])
+def entrada():
+    nome = request.form.get("nome")
+    quantidade = int(request.form.get("quantidade", 0))
+
+    conexao = sqlite3.connect(DB_PATH)
+    cursor = conexao.cursor()
+
+    cursor.execute(
+        "UPDATE produtos SET quantidade = quantidade + ? WHERE nome = ?",
+        (quantidade, nome),
+    )
+
+    if cursor.rowcount == 0:
+        flash("Produto não encontrado.")
+        conexao.close()
+        return redirect(url_for("index"))
+
+    conexao.commit()
+    conexao.close()
+
+    flash("Estoque atualizado.")
+    return redirect(url_for("index"))
+
+
+@app.route("/fechar-caixa", methods=["POST"])
+def fechar_caixa():
+    conexao = sqlite3.connect(DB_PATH)
+    cursor = conexao.cursor()
+
+    cursor.execute(
+        "INSERT OR IGNORE INTO caixa (id, valor) VALUES (1, 0)"
+    )
+    cursor.execute(
+        "UPDATE caixa SET valor = 0 WHERE id = 1"
+    )
+
+    conexao.commit()
+    conexao.close()
+
+    flash("Caixa fechado.")
+    return redirect(url_for("index"))
+
+
 if __name__ == "__main__":
     app.run(debug=True)

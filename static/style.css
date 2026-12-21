@@ -141,3 +141,61 @@ td:nth-child(3) {
 .form-cadastro button:hover {
     background: #1b5e20;
 }
+
+.form-entrada {
+    max-width: 600px;
+    margin: 0 auto 30px auto;
+    background: #fff;
+    padding: 20px;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: flex-end;
+}
+
+.form-entrada label {
+    font-weight: bold;
+    color: #1a3a5c;
+}
+
+.form-entrada input {
+    padding: 8px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+}
+
+.form-entrada button {
+    padding: 8px 16px;
+    background: #f57c00;
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.form-entrada button:hover {
+    background: #e65100;
+}
+
+.form-fechar {
+    max-width: 600px;
+    margin: 0 auto 40px auto;
+    text-align: center;
+}
+
+.form-fechar button {
+    padding: 10px 20px;
+    background: #c62828;
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.form-fechar button:hover {
+    background: #b71c1c;
+}
