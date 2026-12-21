@@ -161,6 +161,9 @@ def api_produtos():
     conexao.close()
     return jsonify(produtos)
 
+@app.route("/api/caixa", methods=["GET"])
+def api_caixa():
+    return jsonify({"caixa": ler_caixa()})
 
 if __name__ == "__main__":
     app.run(debug=True)
