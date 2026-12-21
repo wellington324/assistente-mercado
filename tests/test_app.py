@@ -53,7 +53,12 @@ def test_perguntar_arroz_retorna_preco_e_estoque():
     assert dados["quantidade"] == 25
 
 
-def test_perguntar_pizza_retorna_404_nao_encontrado():
+def test_perguntar_pizza_retorna_404_nao_encontrado(monkeypatch):
+    def fake_perguntar_llm(prompt):
+        return "NENHUM"
+
+    monkeypatch.setattr(app, "perguntar_llm", fake_perguntar_llm)
+
     client = flask_app.test_client()
     resposta = client.post(
         "/api/perguntar",
@@ -117,3 +122,98 @@ def test_perguntar_pergunta_vazia_retorna_400():
     )
     assert resposta.status_code == 400
     assert resposta.get_json()["resposta"] == "Digite uma pergunta."
+
+
+def test_perguntar_llm_retorna_produto_valido(monkeypatch):
+    def fake_perguntar_llm(prompt):
+        return "feijão"
+
+    monkeypatch.setattr(app, "perguntar_llm", fake_perguntar_llm)
+
+    client = flask_app.test_client()
+    resposta = client.post(
+        "/api/perguntar",
+        json={"pergunta": "quero saber do grão carioca"},
+    )
+    assert resposta.status_code == 200
+    dados = resposta.get_json()
+    assert dados["produto"] == "feijão"
+    assert dados["preco"] == 8.50
+    assert dados["quantidade"] == 15
+
+
+def test_perguntar_llm_retorna_nenhum(monkeypatch):
+    def fake_perguntar_llm(prompt):
+        return "NENHUM"
+
+    monkeypatch.setattr(app, "perguntar_llm", fake_perguntar_llm)
+
+    client = flask_app.test_client()
+    resposta = client.post(
+        "/api/perguntar",
+        json={"pergunta": "qual o preço da coisa que não existe?"},
+    )
+    assert resposta.status_code == 404
+    assert resposta.get_json()["resposta"] == "Não encontrei esse produto no mercado."
+
+
+def test_perguntar_llm_resposta_em_frase(monkeypatch):
+    def fake_perguntar_llm(prompt):
+        return "O produto é feijão."
+
+    monkeypatch.setattr(app, "perguntar_llm", fake_perguntar_llm)
+
+    client = flask_app.test_client()
+    resposta = client.post(
+        "/api/perguntar",
+        json={"pergunta": "quero saber do grão carioca"},
+    )
+    assert resposta.status_code == 200
+    dados = resposta.get_json()
+    assert dados["produto"] == "feijão"
+    assert dados["preco"] == 8.50
+    assert dados["quantidade"] == 15
+
+
+def test_perguntar_feijoada_sem_llm(monkeypatch):
+    chamado = []
+
+    def fake_perguntar_llm(prompt):
+        chamado.append(prompt)
+        raise AssertionError("LLM não deveria ser chamado para sinônimo")
+
+    monkeypatch.setattr(app, "perguntar_llm", fake_perguntar_llm)
+
+    client = flask_app.test_client()
+    resposta = client.post(
+        "/api/perguntar",
+        json={"pergunta": "tem algo para fazer feijoada?"},
+    )
+    assert resposta.status_code == 200
+    dados = resposta.get_json()
+    assert dados["produto"] == "feijão"
+    assert dados["preco"] == 8.50
+    assert dados["quantidade"] == 15
+    assert len(chamado) == 0
+
+
+def test_perguntar_refri_sem_llm(monkeypatch):
+    chamado = []
+
+    def fake_perguntar_llm(prompt):
+        chamado.append(prompt)
+        raise AssertionError("LLM não deveria ser chamado para sinônimo")
+
+    monkeypatch.setattr(app, "perguntar_llm", fake_perguntar_llm)
+
+    client = flask_app.test_client()
+    resposta = client.post(
+        "/api/perguntar",
+        json={"pergunta": "quero um refri gelado"},
+    )
+    assert resposta.status_code == 200
+    dados = resposta.get_json()
+    assert dados["produto"] == "refrigerante"
+    assert dados["preco"] == 6.50
+    assert dados["quantidade"] == 24
+    assert len(chamado) == 0

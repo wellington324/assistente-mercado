@@ -2,6 +2,8 @@ import os
 import sqlite3
 from flask import Flask, render_template, request, redirect, url_for, flash, jsonify
 
+from llm_client import perguntar_llm
+
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET_KEY", "dev-local-only")
 
@@ -271,6 +273,71 @@ def api_perguntar():
                     "quantidade": quantidade,
                 }
             )
+
+    nomes = [nome for nome, _, _ in produtos]
+
+    sinônimos = {
+        "feijoada": "feijão",
+        "grão carioca": "feijão",
+        "bebida de lata": "refrigerante",
+        "refri": "refrigerante",
+    }
+    for sinonimo, alvo in sinônimos.items():
+        if sinonimo in pergunta_lower:
+            for n, preco, quantidade in produtos:
+                if n.lower() == alvo.lower():
+                    preco_formatado = f"R$ {preco:.2f}".replace(".", ",")
+                    resposta = (
+                        f"Produto {n}, preço {preco_formatado}, "
+                        f"quantidade em estoque: {quantidade}."
+                    )
+                    return jsonify(
+                        {
+                            "resposta": resposta,
+                            "produto": n,
+                            "preco": preco,
+                            "quantidade": quantidade,
+                        }
+                    )
+
+    nomes_listagem = "\n".join(f"- {nome}" for nome in nomes)
+    prompt = (
+        "Lista de produtos disponíveis no mercado:\n"
+        f"{nomes_listagem}\n\n"
+        "Exemplos:\n"
+        "Pergunta: quero saber do grão carioca -> feijão\n"
+        "Pergunta: tem algo para fazer feijoada? -> feijão\n"
+        "Pergunta: quero uma bebida de lata gelada -> refrigerante\n"
+        "Pergunta: qual o preço da pizza? -> NENHUM\n\n"
+        f"Pergunta do usuário: {pergunta}\n\n"
+        "Responda somente com um nome exato da lista acima, "
+        "ou a palavra NENHUM."
+    )
+
+    resposta_llm = perguntar_llm(prompt)
+    if resposta_llm:
+        texto = resposta_llm.strip()
+        encontrados = []
+        for nome in nomes:
+            if nome.lower() in texto.lower():
+                encontrados.append(nome)
+        if len(encontrados) == 1:
+            nome = encontrados[0]
+            for n, preco, quantidade in produtos:
+                if n.lower() == nome.lower():
+                    preco_formatado = f"R$ {preco:.2f}".replace(".", ",")
+                    resposta = (
+                        f"Produto {n}, preço {preco_formatado}, "
+                        f"quantidade em estoque: {quantidade}."
+                    )
+                    return jsonify(
+                        {
+                            "resposta": resposta,
+                            "produto": n,
+                            "preco": preco,
+                            "quantidade": quantidade,
+                        }
+                    )
 
     return jsonify(
         {"resposta": "Não encontrei esse produto no mercado."}
