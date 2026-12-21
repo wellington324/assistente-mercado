@@ -1,6 +1,6 @@
 import os
 import sqlite3
-from flask import Flask, render_template, request, redirect, url_for, flash
+from flask import Flask, render_template, request, redirect, url_for, flash, jsonify
 
 app = Flask(__name__)
 app.secret_key = "mercado-web"
@@ -148,6 +148,18 @@ def fechar_caixa():
 
     flash("Caixa fechado.")
     return redirect(url_for("index"))
+
+
+@app.route("/api/produtos", methods=["GET"])
+def api_produtos():
+    conexao = sqlite3.connect(DB_PATH)
+    cursor = conexao.cursor()
+    cursor.execute("SELECT nome, preco, quantidade FROM produtos")
+    produtos = []
+    for nome, preco, quantidade in cursor.fetchall():
+        produtos.append({"nome": nome, "preco": preco, "quantidade": quantidade})
+    conexao.close()
+    return jsonify(produtos)
 
 
 if __name__ == "__main__":
