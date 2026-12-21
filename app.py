@@ -234,6 +234,39 @@ def api_vender():
     )
 
 
+@app.route("/api/perguntar", methods=["POST"])
+def api_perguntar():
+    dados = request.get_json()
+    pergunta = dados.get("pergunta", "")
+
+    conexao = sqlite3.connect(DB_PATH)
+    cursor = conexao.cursor()
+    cursor.execute("SELECT nome, preco, quantidade FROM produtos")
+    produtos = cursor.fetchall()
+    conexao.close()
+
+    pergunta_lower = pergunta.lower()
+    for nome, preco, quantidade in produtos:
+        if nome.lower() in pergunta_lower:
+            preco_formatado = f"R$ {preco:.2f}".replace(".", ",")
+            resposta = (
+                f"Produto {nome}, preço {preco_formatado}, "
+                f"quantidade em estoque: {quantidade}."
+            )
+            return jsonify(
+                {
+                    "resposta": resposta,
+                    "produto": nome,
+                    "preco": preco,
+                    "quantidade": quantidade,
+                }
+            )
+
+    return jsonify(
+        {"resposta": "Não encontrei esse produto no mercado."}
+    ), 404
+
+
 @app.route("/api/caixa", methods=["GET"])
 def api_caixa():
     return jsonify({"caixa": ler_caixa()})
