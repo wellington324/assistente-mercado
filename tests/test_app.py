@@ -77,3 +77,43 @@ def test_vender_leite_um_conferindo_total_e_caixa():
     assert dados["quantidade"] == 1
     assert dados["total"] == 5.99
     assert dados["caixa"] == 5.99
+
+
+def test_vender_quantidade_texto_retorna_400():
+    client = flask_app.test_client()
+    resposta = client.post(
+        "/api/vender",
+        json={"nome": "leite", "quantidade": "um"},
+    )
+    assert resposta.status_code == 400
+    assert resposta.get_json()["erro"] == "Quantidade inválida."
+
+
+def test_vender_quantidade_zero_retorna_400():
+    client = flask_app.test_client()
+    resposta = client.post(
+        "/api/vender",
+        json={"nome": "leite", "quantidade": 0},
+    )
+    assert resposta.status_code == 400
+    assert resposta.get_json()["erro"] == "Quantidade inválida."
+
+
+def test_vender_nome_vazio_retorna_400():
+    client = flask_app.test_client()
+    resposta = client.post(
+        "/api/vender",
+        json={"nome": "", "quantidade": 1},
+    )
+    assert resposta.status_code == 400
+    assert resposta.get_json()["erro"] == "Nome inválido."
+
+
+def test_perguntar_pergunta_vazia_retorna_400():
+    client = flask_app.test_client()
+    resposta = client.post(
+        "/api/perguntar",
+        json={"pergunta": ""},
+    )
+    assert resposta.status_code == 400
+    assert resposta.get_json()["resposta"] == "Digite uma pergunta."

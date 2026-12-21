@@ -180,11 +180,18 @@ def api_produto_por_nome(nome):
 
 @app.route("/api/vender", methods=["POST"])
 def api_vender():
-    dados = request.get_json()
+    dados = request.get_json(silent=True) or {}
     nome = dados.get("nome")
     quantidade = dados.get("quantidade")
 
-    if not quantidade or quantidade <= 0:
+    if not nome or not str(nome).strip():
+        return jsonify({"erro": "Nome inválido."}), 400
+
+    if (
+        not isinstance(quantidade, int)
+        or isinstance(quantidade, bool)
+        or quantidade <= 0
+    ):
         return jsonify({"erro": "Quantidade inválida."}), 400
 
     conexao = sqlite3.connect(DB_PATH)
@@ -236,8 +243,11 @@ def api_vender():
 
 @app.route("/api/perguntar", methods=["POST"])
 def api_perguntar():
-    dados = request.get_json()
+    dados = request.get_json(silent=True) or {}
     pergunta = dados.get("pergunta", "")
+
+    if not pergunta or not str(pergunta).strip():
+        return jsonify({"resposta": "Digite uma pergunta."}), 400
 
     conexao = sqlite3.connect(DB_PATH)
     cursor = conexao.cursor()
