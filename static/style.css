@@ -43,3 +43,55 @@ td:nth-child(2),
 td:nth-child(3) {
     text-align: right;
 }
+
+.form-venda {
+    max-width: 600px;
+    margin: 0 auto 30px auto;
+    background: #fff;
+    padding: 20px;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: flex-end;
+}
+
+.form-venda label {
+    font-weight: bold;
+    color: #1a3a5c;
+}
+
+.form-venda input {
+    padding: 8px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+}
+
+.form-venda button {
+    padding: 8px 16px;
+    background: #1a3a5c;
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.form-venda button:hover {
+    background: #142e4a;
+}
+
+.msgs {
+    max-width: 600px;
+    margin: 0 auto 20px auto;
+}
+
+.msgs p {
+    padding: 10px 16px;
+    border-radius: 4px;
+    margin: 0 0 10px 0;
+    background: #e2e8f0;
+    color: #1a3a5c;
+    font-weight: bold;
+}

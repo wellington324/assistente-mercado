@@ -7,6 +7,23 @@
 </head>
 <body>
     <h1>Produtos</h1>
+
+    {% with messages = get_flashed_messages() %}
+    {% if messages %}
+        <div class="msgs">
+            {% for message in messages %}
+                <p>{{ message }}</p>
+            {% endfor %}
+        </div>
+    {% endif %}
+    {% endwith %}
+
+    <form action="{{ url_for('vender') }}" method="post" class="form-venda">
+        <label>Produto: <input type="text" name="nome" required></label>
+        <label>Quantidade: <input type="number" name="quantidade" min="1" required></label>
+        <button type="submit">Vender</button>
+    </form>
+
     <table border="1" cellpadding="8" cellspacing="0">
         <thead>
             <tr>
