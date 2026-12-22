@@ -37,6 +37,39 @@ app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["SESSION_COOKIE_SECURE"] = os.environ.get("SESSION_COOKIE_SECURE", "0") == "1"
 
+# Configuração OAuth do Google (apenas se todas as env vars estiverem presentes)
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID")
+GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET")
+GOOGLE_ALLOWED_EMAILS_RAW = os.environ.get("GOOGLE_ALLOWED_EMAILS", "")
+GOOGLE_REDIRECT_URI = os.environ.get("GOOGLE_REDIRECT_URI")
+
+GOOGLE_ALLOWED_EMAILS = {
+    e.strip().lower()
+    for e in GOOGLE_ALLOWED_EMAILS_RAW.split(",")
+    if e.strip()
+}
+
+GOOGLE_CONFIGURED = bool(
+    GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET and GOOGLE_ALLOWED_EMAILS
+)
+
+oauth = None
+if GOOGLE_CONFIGURED:
+    try:
+        from authlib.integrations.flask_client import OAuth
+
+        oauth = OAuth(app)
+        oauth.register(
+            name="google",
+            client_id=GOOGLE_CLIENT_ID,
+            client_secret=GOOGLE_CLIENT_SECRET,
+            server_metadata_url="https://accounts.google.com/.well-known/openid-configuration",
+            client_kwargs={"scope": "openid email profile"},
+        )
+    except Exception:
+        oauth = None
+        GOOGLE_CONFIGURED = False
+
 
 class RateLimiter:
     def __init__(self, clock=None):
@@ -163,6 +196,18 @@ def index():
     )
 
 
+def _is_safe_next(next_url):
+    if not next_url:
+        return False
+    if not next_url.startswith("/"):
+        return False
+    if next_url.startswith("//"):
+        return False
+    if "\\" in next_url:
+        return False
+    return True
+
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
@@ -170,10 +215,17 @@ def login():
         senha = request.form.get("senha", "")
         if usuario == ADMIN_USER and check_password_hash(ADMIN_PASSWORD_HASH, senha):
             session["usuario"] = usuario
-            next_url = request.form.get("next") or request.args.get("next") or url_for("index")
+            next_url = request.form.get("next") or request.args.get("next") or ""
+            if not _is_safe_next(next_url):
+                next_url = url_for("index")
             return redirect(next_url)
         flash("Usuário ou senha inválidos.")
-    return render_template("login.html", next=request.args.get("next", ""))
+    next_param = request.args.get("next", "")
+    if not _is_safe_next(next_param):
+        next_param = ""
+    return render_template(
+        "login.html", next=next_param, google_configured=GOOGLE_CONFIGURED
+    )
 
 
 @app.route("/logout")
@@ -181,6 +233,46 @@ def logout():
     session.pop("usuario", None)
     flash("Você saiu.")
     return redirect(url_for("index"))
+
+
+@app.route("/login/google")
+def login_google():
+    if not GOOGLE_CONFIGURED or oauth is None:
+        flash("Login com o Google não está configurado no momento.")
+        return redirect(url_for("login"))
+    redirect_uri = GOOGLE_REDIRECT_URI or url_for("auth_google_callback", _external=True)
+    return oauth.google.authorize_redirect(redirect_uri)
+
+
+@app.route("/auth/google/callback")
+def auth_google_callback():
+    if not GOOGLE_CONFIGURED or oauth is None:
+        flash("Login com o Google não está configurado no momento.")
+        return redirect(url_for("login"))
+    try:
+        token = oauth.google.authorize_access_token()
+        userinfo = token.get("userinfo")
+        if userinfo is None:
+            userinfo = oauth.google.userinfo()
+        email = userinfo.get("email")
+        if not email:
+            flash("Não foi possível obter o e-mail da conta do Google.")
+            return redirect(url_for("login"))
+        email = email.lower()
+        email_verified = userinfo.get("email_verified")
+        if email_verified is not True and email_verified != "true":
+            flash("O e-mail da conta do Google não está verificado.")
+            return redirect(url_for("login"))
+        if email not in GOOGLE_ALLOWED_EMAILS:
+            flash("Este e-mail não está autorizado a acessar o sistema.")
+            return redirect(url_for("login"))
+        session.clear()
+        session["usuario"] = email
+        flash("Login realizado com o Google.")
+        return redirect(url_for("index"))
+    except Exception:
+        flash("Erro ao fazer login com o Google. Tente novamente.")
+        return redirect(url_for("login"))
 
 
 @app.route("/vender", methods=["POST"])

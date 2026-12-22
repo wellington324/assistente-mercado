@@ -36,6 +36,17 @@ Trata-se de uma demo pública de estudo com dados fictícios. No Render, o assis
   - Não aceita fallback `admin`/`admin123`.
   - Falha na inicialização com erro claro se faltar configuração.
 
+## Login com Google (OAuth — pronto para ativar)
+
+O login com Google via OAuth (Authlib) está implementado e pronto para ativar, mas **não está ativado por padrão**:
+
+- Só entra quem tiver o e-mail (em minúsculas) na lista `GOOGLE_ALLOWED_EMAILS`.
+- O botão "Entrar com Google" fica oculto na tela de login quando não há configuração.
+- A redirect URI cadastrada no Google Console deve ser exatamente: `https://assistente-mercado.onrender.com/auth/google/callback`
+- Configure as variáveis `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_ALLOWED_EMAILS` e `GOOGLE_REDIRECT_URI` (opcional) para ativar.
+- Sem essas variáveis, o login admin/senha continua funcionando normalmente.
+
+
 ## Como os dados e regras funcionam
 
 - Preço e estoque vêm do SQLite.
@@ -115,7 +126,7 @@ $env:FLASK_DEBUG="0"
 python -m pytest
 ```
 
-Atualmente são 74 testes.
+Atualmente são 85 testes.
 
 ## Rotas principais
 

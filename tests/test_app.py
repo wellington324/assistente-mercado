@@ -25,6 +25,9 @@ def setup_function(function):
     app.DB_PATH = tmp_path
     app.inicializar_banco()
     app.rate_limiter.reset()
+    app.GOOGLE_CONFIGURED = False
+    app.GOOGLE_ALLOWED_EMAILS = set()
+    app.oauth = None
     function.tmp_path = tmp_path
 
 
@@ -644,4 +647,143 @@ def test_cookies_sessao_httponly_samesite():
     assert "session=" in set_cookie
     assert "HttpOnly" in set_cookie
     assert "SameSite=Lax" in set_cookie
+
+
+def test_login_nao_mostra_botao_google_sem_configuracao():
+    client = flask_app.test_client()
+    resposta = client.get("/login")
+    assert "Entrar com Google" not in resposta.get_data(as_text=True)
+
+
+def test_login_mostra_botao_google_com_configuracao():
+    app.GOOGLE_CONFIGURED = True
+    client = flask_app.test_client()
+    resposta = client.get("/login")
+    assert "Entrar com Google" in resposta.get_data(as_text=True)
+
+
+def test_login_google_sem_configuracao_volta_para_login():
+    client = flask_app.test_client()
+    resposta = client.get("/login/google", follow_redirects=False)
+    assert resposta.status_code == 302
+    assert resposta.headers["Location"].endswith("/login")
+
+
+def _fake_google_oauth(email, email_verified=True, authorized=True):
+    class FakeGoogle:
+        def authorize_access_token(self):
+            return {"userinfo": {"email": email, "email_verified": email_verified}}
+        def userinfo(self):
+            return {"email": email, "email_verified": email_verified}
+
+    class FakeOAuth:
+        google = FakeGoogle()
+
+    return FakeOAuth()
+
+
+def test_callback_google_email_permitido_cria_sessao():
+    app.GOOGLE_CONFIGURED = True
+    app.GOOGLE_ALLOWED_EMAILS = {"usuario@exemplo.com"}
+    app.oauth = _fake_google_oauth("usuario@exemplo.com", email_verified=True)
+
+    client = flask_app.test_client()
+    resposta = client.get("/auth/google/callback", follow_redirects=False)
+    assert resposta.status_code == 302
+    assert resposta.headers["Location"].endswith("/")
+    with client.session_transaction() as sess:
+        assert sess["usuario"] == "usuario@exemplo.com"
+
+
+def test_callback_google_email_fora_da_lista_nao_cria_sessao():
+    app.GOOGLE_CONFIGURED = True
+    app.GOOGLE_ALLOWED_EMAILS = {"autorizado@exemplo.com"}
+    app.oauth = _fake_google_oauth("nao-autorizado@exemplo.com", email_verified=True)
+
+    client = flask_app.test_client()
+    resposta = client.get("/auth/google/callback", follow_redirects=False)
+    assert resposta.status_code == 302
+    assert resposta.headers["Location"].endswith("/login")
+    with client.session_transaction() as sess:
+        assert "usuario" not in sess
+
+
+def test_callback_google_email_nao_verificado_nao_cria_sessao():
+    app.GOOGLE_CONFIGURED = True
+    app.GOOGLE_ALLOWED_EMAILS = {"usuario@exemplo.com"}
+    app.oauth = _fake_google_oauth("usuario@exemplo.com", email_verified=False)
+
+    client = flask_app.test_client()
+    resposta = client.get("/auth/google/callback", follow_redirects=False)
+    assert resposta.status_code == 302
+    assert resposta.headers["Location"].endswith("/login")
+    with client.session_transaction() as sess:
+        assert "usuario" not in sess
+
+
+def test_callback_google_excecao_authlib_nao_cria_sessao():
+    app.GOOGLE_CONFIGURED = True
+    app.GOOGLE_ALLOWED_EMAILS = {"usuario@exemplo.com"}
+
+    class FakeGoogleEx:
+        def authorize_access_token(self):
+            raise Exception("Authlib error")
+
+    class FakeOAuthEx:
+        google = FakeGoogleEx()
+
+    app.oauth = FakeOAuthEx()
+
+    client = flask_app.test_client()
+    resposta = client.get("/auth/google/callback", follow_redirects=False)
+    assert resposta.status_code == 302
+    assert resposta.headers["Location"].endswith("/login")
+    with client.session_transaction() as sess:
+        assert "usuario" not in sess
+
+
+def test_next_externo_ignorado_login_atual():
+    client = flask_app.test_client()
+    resposta = client.post(
+        "/login",
+        data={"usuario": "admin", "senha": "admin123", "next": "//evil.com"},
+        follow_redirects=False,
+    )
+    assert resposta.status_code == 302
+    assert resposta.headers["Location"].endswith("/")
+
+
+def test_next_caminho_local_respeitado_login_atual():
+    client = flask_app.test_client()
+    resposta = client.post(
+        "/login",
+        data={"usuario": "admin", "senha": "admin123", "next": "/vender"},
+        follow_redirects=False,
+    )
+    assert resposta.status_code == 302
+    assert resposta.headers["Location"].endswith("/vender")
+
+
+def test_next_barra_invertida_ignorado_login_atual():
+    client = flask_app.test_client()
+    resposta = client.post(
+        "/login",
+        data={"usuario": "admin", "senha": "admin123", "next": "/\\evil.com"},
+        follow_redirects=False,
+    )
+    assert resposta.status_code == 302
+    assert resposta.headers["Location"].endswith("/")
+
+
+def test_callback_google_email_verified_false_string_nao_cria_sessao():
+    app.GOOGLE_CONFIGURED = True
+    app.GOOGLE_ALLOWED_EMAILS = {"usuario@exemplo.com"}
+    app.oauth = _fake_google_oauth("usuario@exemplo.com", email_verified="false")
+
+    client = flask_app.test_client()
+    resposta = client.get("/auth/google/callback", follow_redirects=False)
+    assert resposta.status_code == 302
+    assert resposta.headers["Location"].endswith("/login")
+    with client.session_transaction() as sess:
+        assert "usuario" not in sess
 

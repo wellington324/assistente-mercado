@@ -34,6 +34,9 @@
                 <label>Senha <input type="password" name="senha" required autocomplete="current-password"></label>
                 <button type="submit" class="btn-primary">Entrar</button>
             </form>
+            {% if google_configured %}
+            <a href="{{ url_for('login_google') }}" class="btn-google">Entrar com Google</a>
+            {% endif %}
             <a class="back-link" href="{{ url_for('index') }}">Voltar ao dashboard</a>
         </section>
     </main>
