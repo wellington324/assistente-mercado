@@ -382,6 +382,7 @@ def api_agente():
             {
                 "resposta": resultado.get("resposta"),
                 "ferramenta": resultado.get("ferramenta"),
+                "precisa_confirmacao": resultado.get("precisa_confirmacao", False),
             }
         ), 404
 
@@ -389,6 +390,76 @@ def api_agente():
         {
             "resposta": resultado.get("resposta"),
             "ferramenta": resultado.get("ferramenta"),
+            "precisa_confirmacao": resultado.get("precisa_confirmacao", False),
+            "acao": resultado.get("acao"),
+        }
+    )
+
+
+@app.route("/api/agente/confirmar", methods=["POST"])
+def api_agente_confirmar():
+    dados = request.get_json(silent=True) or {}
+    acao = dados.get("acao") or {}
+
+    if acao.get("tipo") != "vender":
+        return jsonify({"erro": "Ação inválida."}), 400
+
+    produto = acao.get("produto")
+    quantidade = acao.get("quantidade")
+
+    if not produto or not str(produto).strip():
+        return jsonify({"erro": "Produto inválido."}), 400
+
+    if (
+        not isinstance(quantidade, int)
+        or isinstance(quantidade, bool)
+        or quantidade <= 0
+    ):
+        return jsonify({"erro": "Quantidade inválida."}), 400
+
+    conexao = sqlite3.connect(DB_PATH)
+    cursor = conexao.cursor()
+
+    cursor.execute(
+        "SELECT preco, quantidade FROM produtos WHERE nome = ?",
+        (produto,),
+    )
+    resultado = cursor.fetchone()
+
+    if resultado is None:
+        conexao.close()
+        return jsonify({"erro": "Produto não encontrado."}), 404
+
+    preco, estoque = resultado
+
+    if quantidade > estoque:
+        conexao.close()
+        return jsonify({"erro": "Estoque insuficiente."}), 400
+
+    cursor.execute(
+        "UPDATE produtos SET quantidade = quantidade - ? WHERE nome = ?",
+        (quantidade, produto),
+    )
+
+    cursor.execute("INSERT OR IGNORE INTO caixa (id, valor) VALUES (1, 0)")
+    cursor.execute(
+        "UPDATE caixa SET valor = valor + ? WHERE id = 1",
+        (preco * quantidade,),
+    )
+    conexao.commit()
+
+    cursor.execute("SELECT valor FROM caixa WHERE id = 1")
+    caixa_atualizado = cursor.fetchone()[0]
+    conexao.close()
+
+    total = preco * quantidade
+    return jsonify(
+        {
+            "resposta": "Venda realizada.",
+            "produto": produto,
+            "quantidade": quantidade,
+            "total": total,
+            "caixa": caixa_atualizado,
         }
     )
 

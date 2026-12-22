@@ -51,27 +51,90 @@
         </div>
         <div id="resposta" class="resposta"></div>
         <div id="ferramenta" class="ferramenta" style="font-size: 0.85em; color: #555; margin-top: 4px;"></div>
+        <div id="proposta" style="margin-top: 10px; display: none;">
+            <button type="button" id="btn-confirmar" style="padding: 8px 16px; background: #2e7d32; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">Confirmar venda</button>
+            <button type="button" id="btn-cancelar" style="padding: 8px 16px; background: #c62828; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; margin-left: 8px;">Cancelar</button>
+        </div>
     </section>
 
     <script>
-    async function perguntar() {
+    let acaoAtual = null;
+
+    function perguntar() {
         const texto = document.getElementById('pergunta').value;
         const respostaDiv = document.getElementById('resposta');
         const ferramentaDiv = document.getElementById('ferramenta');
+        const propostaDiv = document.getElementById('proposta');
+        const btnConfirmar = document.getElementById('btn-confirmar');
+        const btnCancelar = document.getElementById('btn-cancelar');
         respostaDiv.textContent = 'Processando...';
         ferramentaDiv.textContent = '';
-        try {
-            const r = await fetch('/api/agente', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ pergunta: texto }),
-            });
-            const data = await r.json();
+        propostaDiv.style.display = 'none';
+        acaoAtual = null;
+        btnConfirmar.style.display = 'none';
+        btnCancelar.style.display = 'none';
+        fetch('/api/agente', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ pergunta: texto }),
+        })
+        .then(r => r.json())
+        .then(data => {
             respostaDiv.textContent = data.resposta || '';
             ferramentaDiv.textContent = 'Ferramenta: ' + (data.ferramenta || '');
-        } catch (e) {
+            if (data.precisa_confirmacao && data.acao) {
+                acaoAtual = data.acao;
+                propostaDiv.style.display = 'block';
+                btnConfirmar.style.display = 'inline-block';
+                btnCancelar.style.display = 'inline-block';
+            }
+        })
+        .catch(e => {
             respostaDiv.textContent = 'Erro ao consultar o assistente.';
-        }
+        });
+    }
+
+    document.getElementById('btn-cancelar').addEventListener('click', function () {
+        document.getElementById('resposta').textContent = 'Venda cancelada.';
+        document.getElementById('ferramenta').textContent = '';
+        document.getElementById('proposta').style.display = 'none';
+        acaoAtual = null;
+    });
+
+    document.getElementById('btn-confirmar').addEventListener('click', function () {
+        if (!acaoAtual) return;
+        fetch('/api/agente/confirmar', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ acao: acaoAtual }),
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.erro) {
+                document.getElementById('resposta').textContent = data.erro;
+                document.getElementById('ferramenta').textContent = '';
+                document.getElementById('proposta').style.display = 'none';
+                acaoAtual = null;
+                return;
+            }
+            document.getElementById('resposta').textContent =
+                'Venda realizada. Total: R$ ' + Number(data.total).toFixed(2) + '.';
+            document.getElementById('ferramenta').textContent = '';
+            document.getElementById('proposta').style.display = 'none';
+            acaoAtual = null;
+            atualizar_caixa(data.caixa);
+        })
+        .catch(e => {
+            document.getElementById('resposta').textContent = 'Erro ao confirmar venda.';
+        });
+    });
+
+    async function atualizar_caixa(caixa) {
+        try {
+            const r = await fetch('/api/caixa');
+            const data = await r.json();
+            document.querySelector('.caixa').textContent = 'Caixa do dia: R$ ' + Number(data.caixa).toFixed(2);
+        } catch (e) {}
     }
     </script>
 

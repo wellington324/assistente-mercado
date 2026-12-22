@@ -319,3 +319,65 @@ def test_agente_pergunta_vazia_retorna_400():
         json={"pergunta": ""},
     )
     assert resposta.status_code == 400
+
+
+def test_agente_proposta_venda_leite(tmp_path):
+    client = flask_app.test_client()
+    resposta = client.post(
+        "/api/agente",
+        json={"pergunta": "vende 1 leite"},
+    )
+    assert resposta.status_code == 200
+    dados = resposta.get_json()
+    assert dados["ferramenta"] == "venda"
+    assert dados["precisa_confirmacao"] is True
+    assert dados["acao"]["tipo"] == "vender"
+    assert dados["acao"]["produto"] == "leite"
+    assert dados["acao"]["quantidade"] == 1
+
+    conexao = __import__("sqlite3").connect(app.DB_PATH)
+    cursor = conexao.cursor()
+    cursor.execute("SELECT quantidade FROM produtos WHERE nome = 'leite'")
+    assert cursor.fetchone()[0] == 15
+    conexao.close()
+
+
+def test_agente_confirmar_vende_leite():
+    client = flask_app.test_client()
+    resposta = client.post(
+        "/api/agente/confirmar",
+        json={"acao": {"tipo": "vender", "produto": "leite", "quantidade": 2}},
+    )
+    assert resposta.status_code == 200
+    dados = resposta.get_json()
+    assert dados["produto"] == "leite"
+    assert dados["quantidade"] == 2
+    assert dados["total"] == 2 * 5.99
+
+    conexao = __import__("sqlite3").connect(app.DB_PATH)
+    cursor = conexao.cursor()
+    cursor.execute("SELECT quantidade FROM produtos WHERE nome = 'leite'")
+    assert cursor.fetchone()[0] == 13
+    cursor.execute("SELECT valor FROM caixa WHERE id = 1")
+    assert cursor.fetchone()[0] == 2 * 5.99
+    conexao.close()
+
+
+def test_agente_confirmar_quantidade_invalida_retorna_400():
+    client = flask_app.test_client()
+    resposta = client.post(
+        "/api/agente/confirmar",
+        json={"acao": {"tipo": "vender", "produto": "leite", "quantidade": 0}},
+    )
+    assert resposta.status_code == 400
+    assert resposta.get_json()["erro"] == "Quantidade inválida."
+
+
+def test_agente_confirmar_produto_inexistente_retorna_404():
+    client = flask_app.test_client()
+    resposta = client.post(
+        "/api/agente/confirmar",
+        json={"acao": {"tipo": "vender", "produto": "melancia", "quantidade": 1}},
+    )
+    assert resposta.status_code == 404
+    assert resposta.get_json()["erro"] == "Produto não encontrado."
