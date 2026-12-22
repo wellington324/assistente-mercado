@@ -60,12 +60,14 @@ Abra o navegador em: http://127.0.0.1:5000/
 
 ### Produção (Windows)
 
-Use o Waitress para servir o Flask em produção:
+Use o `wsgi.py` (que inicializa o banco e serve com Waitress) ou o Waitress direto sobre `app:app`:
 
 ```bash
 pip install -r requirements.txt
-waitress-serve --host=127.0.0.1 --port=5000 app:app
+python wsgi.py
 ```
+
+> Note: `waitress-serve --host=127.0.0.1 --port=5000 app:app` não executa `inicializar_banco()`; use `python wsgi.py` para garantir a criação do banco.
 
 Defina as variáveis de ambiente em `.env` (copie de `.env.example`) antes de rodar:
 
@@ -81,6 +83,25 @@ $env:FLASK_DEBUG="0"
 ```
 
 **AVISO:** nunca deixe o usuário e a senha padrão (`admin` / `admin123`) em produção. Troque `MERCADO_ADMIN_USER` e `MERCADO_ADMIN_PASSWORD_HASH` por valores reais e nunca armazene senhas em texto puro.
+
+### Deploy no Render
+
+1. Crie um serviço **Web** no Render apontando para este repositório.
+2. Selecione o ambiente **Python** e o plano **Free**.
+3. Configure:
+   - **Build Command:** `pip install -r requirements.txt`
+   - **Start Command:** `python wsgi.py`
+   - **Health Check Path:** `/health`
+4. Adicione as variáveis de ambiente no painel do Render (ou use o `render.yaml`):
+   - `APP_ENV=production`
+   - `SESSION_COOKIE_SECURE=1`
+   - `FLASK_DEBUG=0`
+   - `FLASK_SECRET_KEY`, `MERCADO_ADMIN_USER` e `MERCADO_ADMIN_PASSWORD_HASH` como valores secos (`sync: false`, sem valores em texto claro).
+5. O `wsgi.py` chama `inicializar_banco()` antes de servir com Waitress em `0.0.0.0:$PORT`, já que o Waitress importa `app:app` e não executa o bloco `__main__`.
+
+**AVISO importante sobre SQLite:** o plano gratuito do Render usa disco temporário/efêmero. O banco SQLite (`mercado.db`) pode ser perdido/zerado em redeploy ou restart. Para persistência real, migre para um banco gerenciado (Postgres) e ajuste o `DB_PATH`/conexões. O `inicializar_banco()` é idempotente (só insere dados iniciais se a tabela `produtos` estiver vazia), então não duplica produtos, mas o conteúdo não persiste entre deploys no free.
+
+**Ollama local não vai junto:** o modelo `llama3.2:1b` roda em localhost e não está disponível no ambiente Render. O assistente usa o fallback por palavra-chave (nomes de produtos, sinônimos e busca lexical no `manual_mercado.md`); o LLM local opcional simplesmente não responde — `perguntar_llm` retorna `None` e o fluxo segue pelo caminho de palavras-chave/RAG lexical.
 
 ## Como testar
 

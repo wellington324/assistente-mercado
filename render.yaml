@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: assistente-mercado
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python wsgi.py
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: SESSION_COOKIE_SECURE
+        value: "1"
+      - key: FLASK_DEBUG
+        value: "0"
+      - key: FLASK_SECRET_KEY
+        sync: false
+      - key: MERCADO_ADMIN_USER
+        sync: false
+      - key: MERCADO_ADMIN_PASSWORD_HASH
+        sync: false
