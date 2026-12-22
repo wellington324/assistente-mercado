@@ -2,168 +2,345 @@
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
-    <title>Produtos do Mercado</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Assistente do Mercado — Dashboard</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-    <h1>Produtos</h1>
+<div class="shell">
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-mark">AM</div>
+            <div>
+                <strong>Assistente</strong>
+                <span>do Mercado</span>
+            </div>
+        </div>
+        <div class="badge-ia">IA APLICADA</div>
+        <nav class="nav">
+            <a class="active" href="#dashboard">Dashboard</a>
+            <a href="#agente">Agente IA</a>
+            <a href="#produtos">Produtos</a>
+            <a href="#operacoes">Operações</a>
+        </nav>
+        <div class="status-card">
+            <span class="status-dot"></span>
+            <div>
+                <strong>Agente online</strong>
+                <small>RAG · Embeddings · Tools</small>
+            </div>
+        </div>
+        <div class="sidebar-user">
+            {% if usuario %}
+                <span>Logado como <strong>{{ usuario }}</strong></span>
+                <a href="{{ url_for('logout') }}">Sair</a>
+            {% else %}
+                <span>Modo consulta</span>
+                <a href="{{ url_for('login') }}">Entrar</a>
+            {% endif %}
+        </div>
+    </aside>
 
-    <div class="usuario-bar" style="margin-bottom: 20px;">
-        {% if usuario %}
-            <span>Logado como: <strong>{{ usuario }}</strong></span>
-            <a href="{{ url_for('logout') }}" style="margin-left: 15px;">Sair</a>
-        {% else %}
-            <a href="{{ url_for('login') }}">Entrar</a>
+    <main class="main" id="dashboard">
+        <header class="hero">
+            <div>
+                <p class="eyebrow">SISTEMA INTERNO · PROJETO FICTÍCIO DE ESTUDO</p>
+                <h1>Assistente do Mercado</h1>
+                <p class="hero-text">Estoque, caixa e agente de IA trabalhando sobre dados reais do SQLite, sem inventar preço ou quantidade.</p>
+            </div>
+            <div class="hero-panel">
+                <span>Human-in-the-loop</span>
+                <strong>Venda só com confirmação</strong>
+                <small>O agente propõe. O humano aprova. O backend revalida.</small>
+            </div>
+        </header>
+
+        {% with messages = get_flashed_messages() %}
+        {% if messages %}
+            <div class="msgs">
+                {% for message in messages %}
+                    <p>{{ message }}</p>
+                {% endfor %}
+            </div>
         {% endif %}
-    </div>
+        {% endwith %}
 
-    <p class="caixa">Caixa do dia: R$ {{ '%.2f' % caixa }}</p>
+        <section class="kpis">
+            <article class="kpi kpi-caixa">
+                <span>Caixa do dia</span>
+                <strong class="caixa">R$ {{ '%.2f' % caixa }}</strong>
+                <small>Atualizado pelas vendas confirmadas</small>
+            </article>
+            <article class="kpi">
+                <span>Produtos cadastrados</span>
+                <strong>{{ total_produtos|default(produtos|length) }}</strong>
+                <small>Catálogo ativo no SQLite</small>
+            </article>
+            <article class="kpi">
+                <span>Itens em estoque</span>
+                <strong>{{ total_itens_estoque|default(0) }}</strong>
+                <small>Soma de todas as quantidades</small>
+            </article>
+            <article class="kpi kpi-alerta">
+                <span>Estoque baixo</span>
+                <strong>{{ produtos_estoque_baixo|default(0) }}</strong>
+                <small>Produtos com até 10 unidades</small>
+            </article>
+        </section>
 
-    {% with messages = get_flashed_messages() %}
-    {% if messages %}
-        <div class="msgs">
-            {% for message in messages %}
-                <p>{{ message }}</p>
-            {% endfor %}
-        </div>
-    {% endif %}
-    {% endwith %}
+        <section class="grid-main">
+            <section class="panel agente-panel" id="agente">
+                <div class="panel-head">
+                    <div>
+                        <p class="eyebrow">CONSOLE DE IA</p>
+                        <h2>Assistente do Mercado</h2>
+                    </div>
+                    <span class="online-pill"><span class="status-dot"></span> online</span>
+                </div>
+                <p class="panel-text">Pergunte sobre produto, manual, caixa ou peça uma venda. A ferramenta usada aparece na resposta.</p>
+                <div class="form-assistente">
+                    <input type="text" id="pergunta" placeholder="Ex.: posso devolver um item?">
+                    <button type="button" onclick="perguntar()">Perguntar</button>
+                </div>
+                <div id="resposta" class="resposta">Aguardando pergunta...</div>
+                <div id="ferramenta" class="ferramenta"></div>
+                <div id="proposta" class="proposta" style="display: none;">
+                    <button type="button" id="btn-confirmar" class="btn-confirmar">Confirmar venda</button>
+                    <button type="button" id="btn-cancelar" class="btn-cancelar">Cancelar</button>
+                </div>
+                <div class="agent-tags">
+                    <span>Produto</span><span>Manual RAG</span><span>Caixa</span><span>Venda proposta</span>
+                </div>
+            </section>
 
-    <form action="{{ url_for('vender') }}" method="post" class="form-venda">
-        <label>Produto: <input type="text" name="nome" required></label>
-        <label>Quantidade: <input type="number" name="quantidade" min="1" required></label>
-        <button type="submit">Vender</button>
-    </form>
+            <section class="panel" id="produtos">
+                <div class="panel-head">
+                    <div>
+                        <p class="eyebrow">INVENTÁRIO</p>
+                        <h2>Produtos</h2>
+                    </div>
+                    <span class="count-pill" id="total-produtos">{{ produtos|length }} itens</span>
+                </div>
 
-    <form action="{{ url_for('cadastrar') }}" method="post" class="form-cadastro">
-        <label>Nome: <input type="text" name="nome" required></label>
-        <label>Preço: <input type="number" name="preco" step="0.01" min="0" required></label>
-        <label>Quantidade: <input type="number" name="quantidade" min="0" required></label>
-        <button type="submit">Cadastrar</button>
-    </form>
+                <div class="produto-filtros">
+                    <label>Buscar <input type="text" id="busca-produto" placeholder="Nome do produto"></label>
+                    <div class="filtro-botoes">
+                        <button type="button" class="filtro-btn active" data-filtro="todos">Todos</button>
+                        <button type="button" class="filtro-btn" data-filtro="baixo">Estoque baixo</button>
+                        <button type="button" class="filtro-btn" data-filtro="ok">OK</button>
+                    </div>
+                    <span class="contador-visiveis" id="contador-visiveis">0 de 0 produtos</span>
+                </div>
 
-    <form action="{{ url_for('entrada') }}" method="post" class="form-entrada">
-        <label>Produto: <input type="text" name="nome" required></label>
-        <label>Quantidade que chegou: <input type="number" name="quantidade" min="1" required></label>
-        <button type="submit">Entrada de estoque</button>
-    </form>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr><th>Nome</th><th>Preço</th><th>Quantidade</th><th>Status</th></tr>
+                        </thead>
+                        <tbody id="tbody-produtos">
+                            <tr id="linha-vazia" style="display: none;">
+                                <td colspan="4" style="text-align: center; color: var(--muted); padding: 30px;">Nenhum produto encontrado</td>
+                            </tr>
+                            {% for produto in produtos %}
+                            <tr class="{% if produto[2] <= 10 %}estoque-baixo{% endif %}">
+                                <td><strong>{{ produto[0] }}</strong></td>
+                                <td>R$ {{ '%.2f' % produto[1] }}</td>
+                                <td>{{ produto[2] }}</td>
+                                <td>
+                                    {% if produto[2] <= 10 %}
+                                        <span class="badge badge-baixo">Baixo</span>
+                                    {% else %}
+                                        <span class="badge badge-ok">OK</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </section>
 
-    <form action="{{ url_for('fechar_caixa') }}" method="post" class="form-fechar">
-        <button type="submit" onclick="return confirm('Tem certeza que deseja fechar o caixa e zerar o valor?')">Fechar caixa</button>
-    </form>
+        <section class="operations" id="operacoes">
+            <div class="section-title">
+                <p class="eyebrow">OPERAÇÕES PROTEGIDAS POR LOGIN</p>
+                <h2>Operações do mercado</h2>
+            </div>
+            <div class="ops-grid">
+                <form action="{{ url_for('vender') }}" method="post" class="panel op-card">
+                    <h3>Vender</h3>
+                    <label>Produto <input type="text" name="nome" required placeholder="Ex.: leite"></label>
+                    <label>Quantidade <input type="number" name="quantidade" min="1" required></label>
+                    <button type="submit" class="btn-primary">Vender</button>
+                </form>
 
-    <section class="assistente">
-        <h2>Assistente do Mercado</h2>
-        <div class="form-assistente">
-            <input type="text" id="pergunta" placeholder="Digite sua pergunta...">
-            <button type="button" onclick="perguntar()">Perguntar</button>
-        </div>
-        <div id="resposta" class="resposta"></div>
-        <div id="ferramenta" class="ferramenta" style="font-size: 0.85em; color: #555; margin-top: 4px;"></div>
-        <div id="proposta" style="margin-top: 10px; display: none;">
-            <button type="button" id="btn-confirmar" style="padding: 8px 16px; background: #2e7d32; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">Confirmar venda</button>
-            <button type="button" id="btn-cancelar" style="padding: 8px 16px; background: #c62828; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; margin-left: 8px;">Cancelar</button>
-        </div>
-    </section>
+                <form action="{{ url_for('cadastrar') }}" method="post" class="panel op-card">
+                    <h3>Cadastrar produto</h3>
+                    <label>Nome <input type="text" name="nome" required></label>
+                    <label>Preço <input type="number" name="preco" step="0.01" min="0" required></label>
+                    <label>Quantidade <input type="number" name="quantidade" min="0" required></label>
+                    <button type="submit" class="btn-success">Cadastrar</button>
+                </form>
 
-    <script>
-    let acaoAtual = null;
+                <form action="{{ url_for('entrada') }}" method="post" class="panel op-card">
+                    <h3>Entrada de estoque</h3>
+                    <label>Produto <input type="text" name="nome" required></label>
+                    <label>Quantidade que chegou <input type="number" name="quantidade" min="1" required></label>
+                    <button type="submit" class="btn-warning">Entrada de estoque</button>
+                </form>
 
-    function perguntar() {
-        const texto = document.getElementById('pergunta').value;
-        const respostaDiv = document.getElementById('resposta');
-        const ferramentaDiv = document.getElementById('ferramenta');
-        const propostaDiv = document.getElementById('proposta');
-        const btnConfirmar = document.getElementById('btn-confirmar');
-        const btnCancelar = document.getElementById('btn-cancelar');
-        respostaDiv.textContent = 'Processando...';
-        ferramentaDiv.textContent = '';
-        propostaDiv.style.display = 'none';
-        acaoAtual = null;
-        btnConfirmar.style.display = 'none';
-        btnCancelar.style.display = 'none';
-        fetch('/api/agente', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ pergunta: texto }),
-        })
-        .then(r => r.json())
-        .then(data => {
-            respostaDiv.textContent = data.resposta || '';
-            ferramentaDiv.textContent = 'Ferramenta: ' + (data.ferramenta || '');
-            if (data.precisa_confirmacao && data.acao) {
-                acaoAtual = data.acao;
-                propostaDiv.style.display = 'block';
-                btnConfirmar.style.display = 'inline-block';
-                btnCancelar.style.display = 'inline-block';
-            }
-        })
-        .catch(e => {
-            respostaDiv.textContent = 'Erro ao consultar o assistente.';
-        });
-    }
+                <form action="{{ url_for('fechar_caixa') }}" method="post" class="panel op-card danger-card">
+                    <h3>Fechar caixa</h3>
+                    <p>Zera o caixa do dia depois da conferência.</p>
+                    <button type="submit" class="btn-danger" onclick="return confirm('Tem certeza que deseja fechar o caixa e zerar o valor?')">Fechar caixa</button>
+                </form>
+            </div>
+        </section>
+    </main>
+</div>
 
-    document.getElementById('btn-cancelar').addEventListener('click', function () {
-        document.getElementById('resposta').textContent = 'Venda cancelada.';
-        document.getElementById('ferramenta').textContent = '';
-        document.getElementById('proposta').style.display = 'none';
-        acaoAtual = null;
+<script>
+let acaoAtual = null;
+
+function perguntar() {
+    const texto = document.getElementById('pergunta').value;
+    const respostaDiv = document.getElementById('resposta');
+    const ferramentaDiv = document.getElementById('ferramenta');
+    const propostaDiv = document.getElementById('proposta');
+    const btnConfirmar = document.getElementById('btn-confirmar');
+    const btnCancelar = document.getElementById('btn-cancelar');
+    respostaDiv.textContent = 'Processando...';
+    ferramentaDiv.textContent = '';
+    propostaDiv.style.display = 'none';
+    acaoAtual = null;
+    btnConfirmar.style.display = 'none';
+    btnCancelar.style.display = 'none';
+    fetch('/api/agente', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pergunta: texto }),
+    })
+    .then(r => r.json())
+    .then(data => {
+        respostaDiv.textContent = data.resposta || data.erro || '';
+        ferramentaDiv.textContent = data.ferramenta ? 'Ferramenta: ' + data.ferramenta : '';
+        if (data.precisa_confirmacao && data.acao) {
+            acaoAtual = data.acao;
+            propostaDiv.style.display = 'flex';
+            btnConfirmar.style.display = 'inline-block';
+            btnCancelar.style.display = 'inline-block';
+        }
+    })
+    .catch(e => {
+        respostaDiv.textContent = 'Erro ao consultar o assistente.';
     });
+}
 
-    document.getElementById('btn-confirmar').addEventListener('click', function () {
-        if (!acaoAtual) return;
-        fetch('/api/agente/confirmar', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ acao: acaoAtual }),
-        })
-        .then(r => r.json())
-        .then(data => {
-            if (data.erro) {
-                document.getElementById('resposta').textContent = data.erro;
-                document.getElementById('ferramenta').textContent = '';
-                document.getElementById('proposta').style.display = 'none';
-                acaoAtual = null;
-                return;
-            }
-            document.getElementById('resposta').textContent =
-                'Venda realizada. Total: R$ ' + Number(data.total).toFixed(2) + '.';
+document.getElementById('pergunta').addEventListener('keydown', function (event) {
+    if (event.key === 'Enter') perguntar();
+});
+
+document.getElementById('btn-cancelar').addEventListener('click', function () {
+    document.getElementById('resposta').textContent = 'Venda cancelada.';
+    document.getElementById('ferramenta').textContent = '';
+    document.getElementById('proposta').style.display = 'none';
+    acaoAtual = null;
+});
+
+document.getElementById('btn-confirmar').addEventListener('click', function () {
+    if (!acaoAtual) return;
+    fetch('/api/agente/confirmar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ acao: acaoAtual }),
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.erro) {
+            document.getElementById('resposta').textContent = data.erro;
             document.getElementById('ferramenta').textContent = '';
             document.getElementById('proposta').style.display = 'none';
             acaoAtual = null;
-            atualizar_caixa(data.caixa);
-        })
-        .catch(e => {
-            document.getElementById('resposta').textContent = 'Erro ao confirmar venda.';
-        });
+            return;
+        }
+        document.getElementById('resposta').textContent =
+            'Venda realizada. Total: R$ ' + Number(data.total).toFixed(2) + '.';
+        document.getElementById('ferramenta').textContent = '';
+        document.getElementById('proposta').style.display = 'none';
+        acaoAtual = null;
+        atualizar_caixa(data.caixa);
+    })
+    .catch(e => {
+        document.getElementById('resposta').textContent = 'Erro ao confirmar venda.';
+    });
+});
+
+async function atualizar_caixa(caixa) {
+    try {
+        const r = await fetch('/api/caixa');
+        const data = await r.json();
+        document.querySelector('.caixa').textContent = 'R$ ' + Number(data.caixa).toFixed(2);
+    } catch (e) {}
+}
+
+function normalizar(texto) {
+    return String(texto == null ? '' : texto)
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+}
+
+const inputBusca = document.getElementById('busca-produto');
+const botoesFiltro = document.querySelectorAll('.filtro-btn');
+const linhas = document.querySelectorAll('#tbody-produtos tr:not(#linha-vazia)');
+const linhaVazia = document.getElementById('linha-vazia');
+const contadorVisiveis = document.getElementById('contador-visiveis');
+const totalProdutos = document.getElementById('total-produtos');
+
+let filtroAtual = 'todos';
+let buscaAtual = '';
+
+function filtrarProdutos() {
+    let visiveis = 0;
+    linhas.forEach(linha => {
+        const nome = linha.cells[0].textContent;
+        const quantidade = Number(linha.cells[2].textContent);
+        const baixo = quantidade <= 10;
+
+        const matchBusca = buscaAtual === '' || normalizar(nome).includes(normalizar(buscaAtual));
+        let matchFiltro = true;
+        if (filtroAtual === 'baixo') matchFiltro = baixo;
+        if (filtroAtual === 'ok') matchFiltro = !baixo;
+
+        if (matchBusca && matchFiltro) {
+            linha.style.display = '';
+            visiveis++;
+        } else {
+            linha.style.display = 'none';
+        }
     });
 
-    async function atualizar_caixa(caixa) {
-        try {
-            const r = await fetch('/api/caixa');
-            const data = await r.json();
-            document.querySelector('.caixa').textContent = 'Caixa do dia: R$ ' + Number(data.caixa).toFixed(2);
-        } catch (e) {}
-    }
-    </script>
+    linhaVazia.style.display = visiveis === 0 ? '' : 'none';
+    contadorVisiveis.textContent = visiveis + ' de ' + linhas.length + ' produtos';
+}
 
-    <table border="1" cellpadding="8" cellspacing="0">
-        <thead>
-            <tr>
-                <th>Nome</th>
-                <th>Preço</th>
-                <th>Quantidade</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for produto in produtos %}
-            <tr>
-                <td>{{ produto[0] }}</td>
-                <td>{{ produto[1] }}</td>
-                <td>{{ produto[2] }}</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+if (inputBusca) {
+    inputBusca.addEventListener('input', (e) => {
+        buscaAtual = e.target.value;
+        filtrarProdutos();
+    });
+}
+
+botoesFiltro.forEach(btn => {
+    btn.addEventListener('click', () => {
+        botoesFiltro.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        filtroAtual = btn.dataset.filtro;
+        filtrarProdutos();
+    });
+});
+
+filtrarProdutos();
+</script>
 </body>
 </html>

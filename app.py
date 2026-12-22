@@ -69,7 +69,18 @@ def ler_caixa():
 def index():
     produtos = ler_produtos()
     caixa = ler_caixa()
-    return render_template("index.html", produtos=produtos, caixa=caixa, usuario=session.get("usuario"))
+    total_produtos = len(produtos)
+    total_itens_estoque = sum(produto[2] for produto in produtos)
+    produtos_estoque_baixo = sum(1 for produto in produtos if produto[2] <= 10)
+    return render_template(
+        "index.html",
+        produtos=produtos,
+        caixa=caixa,
+        usuario=session.get("usuario"),
+        total_produtos=total_produtos,
+        total_itens_estoque=total_itens_estoque,
+        produtos_estoque_baixo=produtos_estoque_baixo,
+    )
 
 
 @app.route("/login", methods=["GET", "POST"])

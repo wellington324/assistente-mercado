@@ -11,6 +11,7 @@ Este é um projeto **fictício de estudo de IA aplicada**. Não é um mercado re
 - Agente (`agente.py`) com ferramentas de produto, manual, caixa e venda proposta
 - Logs do agente (`logs_agente`) registrando perguntas e resultados
 - Evals de comportamento (`tests/test_evals.py`) validando respostas do agente
+- Dashboard web monocromático premium (preto/branco/cinza) com KPIs de caixa, produtos cadastrados, itens em estoque e estoque baixo; console do agente IA com confirmação humana; e filtros de produtos por nome e status (Todos / Estoque baixo / OK)
 - Login e permissões (`/login`, `/logout`, sessão Flask) protegendo rotas de escrita
 
 ## Como os dados e regras funcionam

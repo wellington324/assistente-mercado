@@ -2,27 +2,40 @@
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
-    <title>Login - Mercado</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login — Assistente do Mercado</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
-<body>
-    <div class="login-box">
-        <h2>Login</h2>
-        {% with messages = get_flashed_messages() %}
-        {% if messages %}
-            <div class="msgs">
-                {% for message in messages %}
-                    <p>{{ message }}</p>
-                {% endfor %}
+<body class="login-body">
+    <main class="login-shell">
+        <section class="login-card">
+            <div class="brand login-brand">
+                <div class="brand-mark">AM</div>
+                <div>
+                    <strong>Assistente</strong>
+                    <span>do Mercado</span>
+                </div>
             </div>
-        {% endif %}
-        {% endwith %}
-        <form method="post" action="{{ url_for('login') }}">
-            <input type="hidden" name="next" value="{{ next }}">
-            <label>Usuário: <input type="text" name="usuario" required></label>
-            <label>Senha: <input type="password" name="senha" required></label>
-            <button type="submit">Entrar</button>
-        </form>
-    </div>
+            <p class="eyebrow">ÁREA PROTEGIDA</p>
+            <h1>Login</h1>
+            <p class="login-text">Entre para vender, cadastrar produtos, dar entrada no estoque e confirmar vendas do agente.</p>
+            {% with messages = get_flashed_messages() %}
+            {% if messages %}
+                <div class="msgs">
+                    {% for message in messages %}
+                        <p>{{ message }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+            {% endwith %}
+            <form method="post" action="{{ url_for('login') }}" class="login-form">
+                <input type="hidden" name="next" value="{{ next }}">
+                <label>Usuário <input type="text" name="usuario" required autocomplete="username"></label>
+                <label>Senha <input type="password" name="senha" required autocomplete="current-password"></label>
+                <button type="submit" class="btn-primary">Entrar</button>
+            </form>
+            <a class="back-link" href="{{ url_for('index') }}">Voltar ao dashboard</a>
+        </section>
+    </main>
 </body>
 </html>
