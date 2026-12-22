@@ -2,6 +2,12 @@
 
 Este é um projeto **fictício de estudo de IA aplicada**. Não é um mercado real e não processa vendas reais. Serve para aprender, na prática, integração de terminal, banco de dados, API e um assistente com IA.
 
+## Demo online
+
+Acesse a demo pública: https://assistente-mercado.onrender.com
+
+Trata-se de uma demo pública de estudo com dados fictícios. No Render, o assistente usa fallback por palavra-chave porque o Ollama local não roda no servidor.
+
 ## Tecnologias e componentes
 
 - Terminal em Python (`mercado.py`) com menu e operações básicas
@@ -143,5 +149,6 @@ Atualmente são 74 testes.
 
 ## Próximos passos
 
+- Login com Google restrito ao administrador
 - Revisar o código linha por linha
-- Implementar ambiente de produção
+- Persistência com banco gerenciado em uma versão futura
