@@ -42,13 +42,35 @@ python app.py
 
 Abra o navegador em: http://127.0.0.1:5000/
 
+### Produção (Windows)
+
+Use o Waitress para servir o Flask em produção:
+
+```bash
+pip install -r requirements.txt
+waitress-serve --host=127.0.0.1 --port=5000 app:app
+```
+
+Defina as variáveis de ambiente em `.env` (copie de `.env.example`) antes de rodar:
+
+```powershell
+$env:FLASK_SECRET_KEY="sua-chave-secreta"
+$env:MERCADO_ADMIN_USER="admin"
+$env:MERCADO_ADMIN_PASSWORD_HASH="scrypt:..."
+$env:HOST="127.0.0.1"
+$env:PORT="5000"
+$env:FLASK_DEBUG="0"
+```
+
+**AVISO:** nunca deixe o usuário e a senha padrão (`admin` / `admin123`) em produção. Troque `MERCADO_ADMIN_USER` e `MERCADO_ADMIN_PASSWORD_HASH` por valores reais e nunca armazene senhas em texto puro.
+
 ## Como testar
 
 ```bash
 python -m pytest
 ```
 
-Atualmente são 68 testes.
+Atualmente são 69 testes.
 
 ## Rotas principais
 
@@ -58,6 +80,7 @@ Atualmente são 68 testes.
 | `/api/produtos` | GET | Lista todos os produtos em JSON |
 | `/api/produtos/<nome>` | GET | Busca um produto pelo nome em JSON |
 | `/api/caixa` | GET | Retorna o valor atual do caixa em JSON |
+| `/health` | GET | Retorna `{"status": "ok"}` |
 | `/api/vender` | POST | Venda direta com nome e quantidade (baixa estoque e soma caixa) |
 | `/api/perguntar` | POST | Assistente: produto/sinônimos, RAG e LLM local opcional |
 | `/api/agente` | POST | Agente; pode propor venda sem executá-la |

@@ -549,6 +549,11 @@ def api_caixa():
     return jsonify({"caixa": ler_caixa()})
 
 
+@app.route("/health", methods=["GET"])
+def health():
+    return jsonify({"status": "ok"})
+
+
 def registrar_log_agente(pergunta, ferramenta, precisa_confirmacao, sucesso, detalhe):
     try:
         conexao = sqlite3.connect(DB_PATH)
@@ -631,4 +636,7 @@ def inicializar_banco():
 
 if __name__ == "__main__":
     inicializar_banco()
-    app.run(debug=True)
+    host = os.environ.get("HOST", "127.0.0.1")
+    porta = int(os.environ.get("PORT", "5000"))
+    debug = os.environ.get("FLASK_DEBUG", "0") == "1"
+    app.run(host=host, port=porta, debug=debug)

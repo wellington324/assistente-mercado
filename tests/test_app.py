@@ -51,6 +51,13 @@ def test_caixa_retorna_zero_no_banco_novo():
     assert dados["caixa"] == 0
 
 
+def test_health_retorna_status_ok():
+    client = flask_app.test_client()
+    resposta = client.get("/health")
+    assert resposta.status_code == 200
+    assert resposta.get_json() == {"status": "ok"}
+
+
 def test_perguntar_arroz_retorna_preco_e_estoque():
     client = flask_app.test_client()
     resposta = client.post(
