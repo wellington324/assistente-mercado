@@ -1,4 +1,5 @@
 import os
+import re
 import sqlite3
 
 import rag
@@ -96,6 +97,88 @@ def _pergunta_sobre_caixa(pergunta):
     return "caixa" in texto or "saldo" in texto or "quanto vendeu" in texto
 
 
+def _intencao_venda(pergunta):
+    texto = (pergunta or "").lower()
+    return any(
+        palavra in texto
+        for palavra in ["vende", "venda", "quero comprar"]
+    )
+
+
+def _quantidade_venda(pergunta):
+    numeros = re.findall(r"\d+", pergunta or "")
+    return int(numeros[0]) if numeros else 1
+
+
+def _resolver_venda(pergunta, db_path):
+    texto = (pergunta or "").lower()
+    sinônimos = {
+        "feijoada": "feijão",
+        "grão carioca": "feijão",
+        "refri": "refrigerante",
+    }
+    alvo = None
+    for sinonimo, produto in sinônimos.items():
+        if sinonimo in texto:
+            alvo = produto
+            break
+
+    nomes = _nomes_produtos(db_path)
+    if alvo is None:
+        for nome in nomes:
+            if nome.lower() in texto:
+                alvo = nome
+                break
+    if alvo is None:
+        for nome in nomes:
+            if (nome.lower() + "s") in texto:
+                alvo = nome
+                break
+
+    if alvo is None:
+        return {"status": "nao_encontrado"}
+
+    conexao, cursor = _conectar(db_path)
+    try:
+        cursor.execute(
+            "SELECT nome, preco, quantidade FROM produtos WHERE nome = ?",
+            (alvo,),
+        )
+        resultado = cursor.fetchone()
+    finally:
+        conexao.close()
+
+    if resultado is None:
+        return {"status": "nao_encontrado"}
+
+    nome, preco, estoque = resultado
+    quantidade = _quantidade_venda(pergunta)
+
+    if quantidade > estoque:
+        return {
+            "status": "insuficiente",
+            "produto": nome,
+            "quantidade": quantidade,
+            "estoque": estoque,
+        }
+
+    total = preco * quantidade
+    preco_formatado = f"R$ {preco:.2f}".replace(".", ",")
+    total_formatado = f"R$ {total:.2f}".replace(".", ",")
+    return {
+        "status": "ok",
+        "produto": nome,
+        "quantidade": quantidade,
+        "preco": preco,
+        "total": total,
+        "resposta": (
+            f"Proposta de venda: {quantidade} x {nome} a "
+            f"{preco_formatado} cada, total {total_formatado}. "
+            "Confirme para prosseguir."
+        ),
+    }
+
+
 def responder_pergunta(pergunta, db_path, manual_path):
     if _pergunta_sobre_caixa(pergunta):
         caixa = consultar_caixa(db_path)
@@ -104,7 +187,40 @@ def responder_pergunta(pergunta, db_path, manual_path):
                 "resposta": caixa["resposta"],
                 "ferramenta": "caixa",
                 "caixa": caixa["caixa"],
+                "precisa_confirmacao": False,
             }
+
+    if _intencao_venda(pergunta):
+        venda = _resolver_venda(pergunta, db_path)
+        if venda["status"] == "ok":
+            return {
+                "resposta": venda["resposta"],
+                "ferramenta": "venda",
+                "precisa_confirmacao": True,
+                "acao": {
+                    "tipo": "vender",
+                    "produto": venda["produto"],
+                    "quantidade": venda["quantidade"],
+                },
+                "produto": venda["produto"],
+                "quantidade": venda["quantidade"],
+                "preco": venda["preco"],
+                "total": venda["total"],
+            }
+        if venda["status"] == "insuficiente":
+            return {
+                "resposta": (
+                    f"Estoque insuficiente para {venda['produto']}. "
+                    f"Disponível: {venda['estoque']}."
+                ),
+                "ferramenta": "venda",
+                "precisa_confirmacao": False,
+            }
+        return {
+            "resposta": "Não encontrei esse produto para vender.",
+            "ferramenta": "nenhuma",
+            "precisa_confirmacao": False,
+        }
 
     produto = consultar_produto(pergunta, db_path)
     if produto is not None:
@@ -114,6 +230,7 @@ def responder_pergunta(pergunta, db_path, manual_path):
             "produto": produto["produto"],
             "preco": produto["preco"],
             "quantidade": produto["quantidade"],
+            "precisa_confirmacao": False,
         }
 
     trecho = consultar_manual(pergunta, manual_path)
@@ -122,9 +239,11 @@ def responder_pergunta(pergunta, db_path, manual_path):
             "resposta": trecho["texto"],
             "ferramenta": "manual",
             "secao": trecho["titulo"],
+            "precisa_confirmacao": False,
         }
 
     return {
         "resposta": "Não encontrei esse produto no mercado.",
         "ferramenta": "nenhuma",
+        "precisa_confirmacao": False,
     }

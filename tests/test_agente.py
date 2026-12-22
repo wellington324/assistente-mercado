@@ -81,3 +81,63 @@ def test_pergunta_sem_relacao(tmp_path):
         "qual a velocidade da lua", str(db_path), MANUAL_PATH
     )
     assert resultado["ferramenta"] == "nenhuma"
+
+
+def _quantidade_leite(caminho):
+    conexao = sqlite3.connect(caminho)
+    cursor = conexao.cursor()
+    cursor.execute("SELECT quantidade FROM produtos WHERE nome = 'leite'")
+    valor = cursor.fetchone()[0]
+    conexao.close()
+    return valor
+
+
+def test_vende_2_leites_propoe_e_nao_altera_banco(tmp_path):
+    db_path = tmp_path / "mercado.db"
+    preparar_banco(str(db_path))
+    antes = _quantidade_leite(str(db_path))
+    resultado = agente.responder_pergunta(
+        "vende 2 leites", str(db_path), MANUAL_PATH
+    )
+    assert resultado["ferramenta"] == "venda"
+    assert resultado["precisa_confirmacao"] is True
+    assert resultado["acao"]["tipo"] == "vender"
+    assert resultado["acao"]["produto"] == "leite"
+    assert resultado["acao"]["quantidade"] == 2
+    assert resultado["total"] == 2 * 5.99
+    assert _quantidade_leite(str(db_path)) == antes
+
+
+def test_vende_feijao_propoe_um(tmp_path):
+    db_path = tmp_path / "mercado.db"
+    preparar_banco(str(db_path))
+    resultado = agente.responder_pergunta(
+        "vende feijão", str(db_path), MANUAL_PATH
+    )
+    assert resultado["ferramenta"] == "venda"
+    assert resultado["precisa_confirmacao"] is True
+    assert resultado["acao"]["produto"] == "feijão"
+    assert resultado["acao"]["quantidade"] == 1
+
+
+def test_vende_999_leites_estoque_insuficiente(tmp_path):
+    db_path = tmp_path / "mercado.db"
+    preparar_banco(str(db_path))
+    antes = _quantidade_leite(str(db_path))
+    resultado = agente.responder_pergunta(
+        "vende 999 leites", str(db_path), MANUAL_PATH
+    )
+    assert resultado["ferramenta"] == "venda"
+    assert resultado["precisa_confirmacao"] is False
+    assert "insuficiente" in resultado["resposta"].lower()
+    assert _quantidade_leite(str(db_path)) == antes
+
+
+def test_quanto_custa_leite_continua_produto(tmp_path):
+    db_path = tmp_path / "mercado.db"
+    preparar_banco(str(db_path))
+    resultado = agente.responder_pergunta(
+        "quanto custa o leite", str(db_path), MANUAL_PATH
+    )
+    assert resultado["ferramenta"] == "produto"
+    assert resultado["precisa_confirmacao"] is False
