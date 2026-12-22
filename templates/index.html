@@ -50,21 +50,25 @@
             <button type="button" onclick="perguntar()">Perguntar</button>
         </div>
         <div id="resposta" class="resposta"></div>
+        <div id="ferramenta" class="ferramenta" style="font-size: 0.85em; color: #555; margin-top: 4px;"></div>
     </section>
 
     <script>
     async function perguntar() {
         const texto = document.getElementById('pergunta').value;
         const respostaDiv = document.getElementById('resposta');
+        const ferramentaDiv = document.getElementById('ferramenta');
         respostaDiv.textContent = 'Processando...';
+        ferramentaDiv.textContent = '';
         try {
-            const r = await fetch('/api/perguntar', {
+            const r = await fetch('/api/agente', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ pergunta: texto }),
             });
             const data = await r.json();
             respostaDiv.textContent = data.resposta || '';
+            ferramentaDiv.textContent = 'Ferramenta: ' + (data.ferramenta || '');
         } catch (e) {
             respostaDiv.textContent = 'Erro ao consultar o assistente.';
         }

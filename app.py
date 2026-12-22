@@ -4,6 +4,7 @@ from flask import Flask, render_template, request, redirect, url_for, flash, jso
 
 from llm_client import perguntar_llm
 from rag import carregar_trechos, buscar_trecho
+from agente import responder_pergunta
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET_KEY", "dev-local-only")
@@ -365,6 +366,31 @@ def api_perguntar():
     return jsonify(
         {"resposta": "Não encontrei esse produto no mercado."}
     ), 404
+
+
+@app.route("/api/agente", methods=["POST"])
+def api_agente():
+    dados = request.get_json(silent=True) or {}
+    pergunta = dados.get("pergunta", "")
+
+    if not pergunta or not str(pergunta).strip():
+        return jsonify({"resposta": "Digite uma pergunta."}), 400
+
+    resultado = responder_pergunta(pergunta, DB_PATH, MANUAL_PATH)
+    if resultado.get("ferramenta") == "nenhuma":
+        return jsonify(
+            {
+                "resposta": resultado.get("resposta"),
+                "ferramenta": resultado.get("ferramenta"),
+            }
+        ), 404
+
+    return jsonify(
+        {
+            "resposta": resultado.get("resposta"),
+            "ferramenta": resultado.get("ferramenta"),
+        }
+    )
 
 
 @app.route("/api/caixa", methods=["GET"])

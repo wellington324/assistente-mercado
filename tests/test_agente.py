@@ -1,0 +1,83 @@
+import os
+import sqlite3
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import agente
+
+PASTA_PROJETO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MANUAL_PATH = os.path.join(PASTA_PROJETO, "manual_mercado.md")
+
+
+def preparar_banco(caminho):
+    conexao = sqlite3.connect(caminho)
+    cursor = conexao.cursor()
+    cursor.execute(
+        "CREATE TABLE IF NOT EXISTS produtos ("
+        "id INTEGER PRIMARY KEY, nome TEXT, preco REAL, quantidade INTEGER)"
+    )
+    cursor.execute(
+        "CREATE TABLE IF NOT EXISTS caixa ("
+        "id INTEGER PRIMARY KEY, valor REAL)"
+    )
+    cursor.execute("INSERT OR IGNORE INTO caixa (id, valor) VALUES (1, 0)")
+    produtos = [
+        ("arroz", 25.90, 25),
+        ("feijão", 8.50, 15),
+        ("leite", 5.99, 15),
+        ("refrigerante", 6.50, 24),
+    ]
+    cursor.executemany(
+        "INSERT INTO produtos (nome, preco, quantidade) VALUES (?, ?, ?)",
+        produtos,
+    )
+    conexao.commit()
+    conexao.close()
+
+
+def test_quanto_custa_arroz(tmp_path):
+    db_path = tmp_path / "mercado.db"
+    preparar_banco(str(db_path))
+    resultado = agente.responder_pergunta("quanto custa o arroz", str(db_path), MANUAL_PATH)
+    assert resultado["ferramenta"] == "produto"
+    assert "arroz" in resultado["resposta"].lower()
+
+
+def test_feijoada_retorna_feijao(tmp_path):
+    db_path = tmp_path / "mercado.db"
+    preparar_banco(str(db_path))
+    resultado = agente.responder_pergunta(
+        "tem algo pra fazer feijoada", str(db_path), MANUAL_PATH
+    )
+    assert resultado["ferramenta"] == "produto"
+    assert resultado["produto"] == "feijão"
+
+
+def test_horario_domingo_retorna_manual(tmp_path):
+    db_path = tmp_path / "mercado.db"
+    preparar_banco(str(db_path))
+    resultado = agente.responder_pergunta(
+        "qual horário domingo", str(db_path), MANUAL_PATH
+    )
+    assert resultado["ferramenta"] == "manual"
+    assert "13h" in resultado["resposta"]
+
+
+def test_quanto_tem_no_caixa(tmp_path):
+    db_path = tmp_path / "mercado.db"
+    preparar_banco(str(db_path))
+    resultado = agente.responder_pergunta(
+        "quanto tem no caixa", str(db_path), MANUAL_PATH
+    )
+    assert resultado["ferramenta"] == "caixa"
+    assert resultado["caixa"] == 0
+
+
+def test_pergunta_sem_relacao(tmp_path):
+    db_path = tmp_path / "mercado.db"
+    preparar_banco(str(db_path))
+    resultado = agente.responder_pergunta(
+        "qual a velocidade da lua", str(db_path), MANUAL_PATH
+    )
+    assert resultado["ferramenta"] == "nenhuma"

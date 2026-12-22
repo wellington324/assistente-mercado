@@ -253,3 +253,69 @@ def test_perguntar_rag_troca(monkeypatch):
     assert dados["secao"] == "Troca de produtos"
     assert "7 dias" in dados["resposta"]
     assert dados["fonte"] == "manual_mercado.md"
+
+
+def test_perguntar_rag_troca(monkeypatch):
+    def fake_perguntar_llm(prompt):
+        raise AssertionError("LLM não deveria ser chamado para RAG")
+
+    monkeypatch.setattr(app, "perguntar_llm", fake_perguntar_llm)
+
+    client = flask_app.test_client()
+    resposta = client.post(
+        "/api/perguntar",
+        json={"pergunta": "posso trocar produto"},
+    )
+    assert resposta.status_code == 200
+    dados = resposta.get_json()
+    assert dados["secao"] == "Troca de produtos"
+    assert "7 dias" in dados["resposta"]
+    assert dados["fonte"] == "manual_mercado.md"
+
+
+def test_agente_arroz_produto():
+    client = flask_app.test_client()
+    resposta = client.post(
+        "/api/agente",
+        json={"pergunta": "quanto custa o arroz"},
+    )
+    assert resposta.status_code == 200
+    dados = resposta.get_json()
+    assert dados["ferramenta"] == "produto"
+    assert "arroz" in dados["resposta"].lower()
+
+
+def test_agente_horario_manual(monkeypatch):
+    def fake_perguntar_llm(prompt):
+        raise AssertionError("LLM não deveria ser chamado para o agente")
+
+    monkeypatch.setattr(app, "perguntar_llm", fake_perguntar_llm)
+
+    client = flask_app.test_client()
+    resposta = client.post(
+        "/api/agente",
+        json={"pergunta": "qual horário domingo"},
+    )
+    assert resposta.status_code == 200
+    dados = resposta.get_json()
+    assert dados["ferramenta"] == "manual"
+
+
+def test_agente_caixa(tmp_path):
+    client = flask_app.test_client()
+    resposta = client.post(
+        "/api/agente",
+        json={"pergunta": "quanto tem no caixa"},
+    )
+    assert resposta.status_code == 200
+    dados = resposta.get_json()
+    assert dados["ferramenta"] == "caixa"
+
+
+def test_agente_pergunta_vazia_retorna_400():
+    client = flask_app.test_client()
+    resposta = client.post(
+        "/api/agente",
+        json={"pergunta": ""},
+    )
+    assert resposta.status_code == 400
