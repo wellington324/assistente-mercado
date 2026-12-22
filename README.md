@@ -9,6 +9,8 @@ Este é um projeto **fictício de estudo de IA aplicada**. Não é um mercado re
 - Flask (`app.py`) com tela web e API JSON
 - Assistente (`/api/perguntar`) com busca por produto/sinônimos, RAG em `manual_mercado.md` e LLM local opcional via Ollama (`llama3.2:1b`)
 - Agente (`agente.py`) com ferramentas de produto, manual, caixa e venda proposta
+- Logs do agente (`logs_agente`) registrando perguntas e resultados
+- Evals de comportamento (`tests/test_evals.py`) validando respostas do agente
 
 ## Como os dados e regras funcionam
 
@@ -35,7 +37,7 @@ Abra o navegador em: http://127.0.0.1:5000/
 python -m pytest
 ```
 
-Atualmente são 37 testes.
+Atualmente são 50 testes.
 
 ## Rotas principais
 
@@ -66,6 +68,5 @@ Atualmente são 37 testes.
 ## Próximos passos
 
 - Revisar o código linha por linha
-- Adicionar logs e observabilidade
 - Introduzir embeddings para busca semântica (RAG avançado)
 - Implementar login/permissões e ambiente de produção
