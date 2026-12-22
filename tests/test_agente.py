@@ -74,7 +74,12 @@ def test_quanto_tem_no_caixa(tmp_path):
     assert resultado["caixa"] == 0
 
 
-def test_pergunta_sem_relacao(tmp_path):
+def test_pergunta_sem_relacao(tmp_path, monkeypatch):
+    def embedding_none(_):
+        return None
+
+    monkeypatch.setattr(agente.rag, "gerar_embedding", embedding_none)
+
     db_path = tmp_path / "mercado.db"
     preparar_banco(str(db_path))
     resultado = agente.responder_pergunta(
@@ -141,3 +146,54 @@ def test_quanto_custa_leite_continua_produto(tmp_path):
     )
     assert resultado["ferramenta"] == "produto"
     assert resultado["precisa_confirmacao"] is False
+
+
+def test_agente_semantico_devolver_item(monkeypatch):
+    def fake_embedding(texto):
+        texto = (texto or "").lower()
+        if "troc" in texto or "devolv" in texto:
+            return [1.0, 0.0]
+        if "hor" in texto:
+            return [0.0, 1.0]
+        return [0.0, 0.0]
+
+    monkeypatch.setattr(agente.rag, "gerar_embedding", fake_embedding)
+
+    db_path = tmp_path_factory_gettmpdir() if False else None
+    import tempfile
+
+    tmp_fd, tmp_path = tempfile.mkstemp(suffix=".db")
+    import os as _os
+
+    _os.close(tmp_fd)
+    try:
+        preparar_banco(tmp_path)
+        resultado = agente.responder_pergunta(
+            "quero devolver um produto", tmp_path, MANUAL_PATH
+        )
+        assert resultado["ferramenta"] == "manual"
+        assert "7 dias" in resultado["resposta"]
+    finally:
+        _os.remove(tmp_path)
+
+
+def test_agente_ollama_desligado_fallback_palavra_chave(monkeypatch):
+    def embedding_none(_):
+        return None
+
+    monkeypatch.setattr(agente.rag, "gerar_embedding", embedding_none)
+
+    import tempfile
+    import os as _os
+
+    tmp_fd, tmp_path = tempfile.mkstemp(suffix=".db")
+    _os.close(tmp_fd)
+    try:
+        preparar_banco(tmp_path)
+        resultado = agente.responder_pergunta(
+            "qual horário domingo", tmp_path, MANUAL_PATH
+        )
+        assert resultado["ferramenta"] == "manual"
+        assert "13h" in resultado["resposta"]
+    finally:
+        _os.remove(tmp_path)

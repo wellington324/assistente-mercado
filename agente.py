@@ -71,6 +71,9 @@ def consultar_manual(pergunta, manual_path):
         trechos = rag.carregar_trechos(manual_path)
     except (OSError, UnicodeDecodeError):
         return None
+    trecho = rag.buscar_trecho_semantico(pergunta, trechos)
+    if trecho is not None:
+        return trecho
     return rag.buscar_trecho(pergunta, trechos)
 
 

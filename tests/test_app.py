@@ -2,6 +2,7 @@ import os
 import tempfile
 
 import app
+import rag
 
 from app import app as flask_app
 
@@ -57,7 +58,11 @@ def test_perguntar_pizza_retorna_404_nao_encontrado(monkeypatch):
     def fake_perguntar_llm(prompt):
         return "NENHUM"
 
+    def embedding_none(_):
+        return None
+
     monkeypatch.setattr(app, "perguntar_llm", fake_perguntar_llm)
+    monkeypatch.setattr(rag, "gerar_embedding", embedding_none)
 
     client = flask_app.test_client()
     resposta = client.post(
@@ -146,7 +151,11 @@ def test_perguntar_llm_retorna_nenhum(monkeypatch):
     def fake_perguntar_llm(prompt):
         return "NENHUM"
 
+    def embedding_none(_):
+        return None
+
     monkeypatch.setattr(app, "perguntar_llm", fake_perguntar_llm)
+    monkeypatch.setattr(rag, "gerar_embedding", embedding_none)
 
     client = flask_app.test_client()
     resposta = client.post(
@@ -408,7 +417,12 @@ def test_log_pergunta_produto_sucesso():
     assert precisa_confirmacao == 0
 
 
-def test_log_pergunta_nenhuma():
+def test_log_pergunta_nenhuma(monkeypatch):
+    def embedding_none(_):
+        return None
+
+    monkeypatch.setattr(rag, "gerar_embedding", embedding_none)
+
     client = flask_app.test_client()
     resposta = client.post(
         "/api/agente",

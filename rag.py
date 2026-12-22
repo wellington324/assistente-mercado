@@ -1,6 +1,8 @@
 import re
 import unicodedata
 
+from embeddings import gerar_embedding, similaridade_cosseno
+
 
 def _normalizar(texto: str) -> str:
     sem_acento = unicodedata.normalize("NFKD", texto)
@@ -69,3 +71,40 @@ def buscar_trecho(pergunta, trechos) -> dict | None:
         return None
 
     return melhor
+
+
+def buscar_trecho_semantico(
+    pergunta,
+    trechos,
+    gerar_embedding_func=None,
+    limiar=0.45,
+) -> dict | None:
+    if gerar_embedding_func is None:
+        gerar_embedding_func = gerar_embedding
+    if not trechos:
+        return None
+
+    pergunta_embedding = gerar_embedding_func(pergunta)
+    if pergunta_embedding is None:
+        return None
+
+    melhor = None
+    melhor_score = 0.0
+
+    for trecho in trechos:
+        texto_trecho = (trecho.get("titulo", "") + " " + trecho.get("texto", "")).strip()
+        trecho_embedding = gerar_embedding_func(texto_trecho)
+        if trecho_embedding is None:
+            continue
+
+        score = similaridade_cosseno(pergunta_embedding, trecho_embedding)
+        if score > melhor_score:
+            melhor_score = score
+            melhor = trecho
+
+    if melhor is None or melhor_score < limiar:
+        return None
+
+    resultado = dict(melhor)
+    resultado["score"] = melhor_score
+    return resultado

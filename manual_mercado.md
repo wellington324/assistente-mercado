@@ -9,7 +9,7 @@ Manual fictício de estudo de um mercado. Este documento é apenas para fins de 
 
 ## Troca de produtos
 
-Até 7 dias após a compra, com nota fiscal e produto fechado.
+Prazo de 7 dias após a compra. Para devolver ou devolução por arrependimento, trocar item comprado, é necessário apresentar nota fiscal e o produto fechado.
 
 ## Entrega
 
@@ -25,4 +25,4 @@ Produto vencido recebe troca imediata ou reembolso.
 
 ## Atendimento
 
-Dúvidas podem ser tratadas no balcão do mercado.
+Atendimento presencial no balcão do mercado.

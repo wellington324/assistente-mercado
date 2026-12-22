@@ -7,7 +7,7 @@ Este é um projeto **fictício de estudo de IA aplicada**. Não é um mercado re
 - Terminal em Python (`mercado.py`) com menu e operações básicas
 - SQLite (`mercado.db`) com produtos, estoque e caixa
 - Flask (`app.py`) com tela web e API JSON
-- Assistente (`/api/perguntar`) com busca por produto/sinônimos, RAG em `manual_mercado.md` e LLM local opcional via Ollama (`llama3.2:1b`)
+- Assistente (`/api/perguntar`) com busca por produto/sinônimos, RAG com embeddings locais e busca semântica em `manual_mercado.md` e LLM local opcional via Ollama (`llama3.2:1b`)
 - Agente (`agente.py`) com ferramentas de produto, manual, caixa e venda proposta
 - Logs do agente (`logs_agente`) registrando perguntas e resultados
 - Evals de comportamento (`tests/test_evals.py`) validando respostas do agente
@@ -37,7 +37,7 @@ Abra o navegador em: http://127.0.0.1:5000/
 python -m pytest
 ```
 
-Atualmente são 50 testes.
+Atualmente são 62 testes.
 
 ## Rotas principais
 
@@ -56,7 +56,8 @@ Atualmente são 50 testes.
 
 - `app.py` — aplicação Flask, rotas web e API
 - `agente.py` — lógica do agente (produto, manual, caixa, venda proposta)
-- `rag.py` — carregamento e busca de trechos do manual
+- `rag.py` — carregamento e busca de trechos do manual (palavra-chave + embeddings semânticos)
+- `embeddings.py` — geração de embeddings via Ollama e similaridade de cosseno
 - `llm_client.py` — cliente opcional para o Ollama
 - `templates/index.html` — interface web
 - `static/style.css` — estilos
@@ -68,5 +69,4 @@ Atualmente são 50 testes.
 ## Próximos passos
 
 - Revisar o código linha por linha
-- Introduzir embeddings para busca semântica (RAG avançado)
 - Implementar login/permissões e ambiente de produção

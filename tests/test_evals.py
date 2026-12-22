@@ -66,11 +66,17 @@ import pytest  # noqa: E402
         ("quero um refri", "produto", ["refrigerante"]),
         ("qual horário domingo", "manual", ["13h"]),
         ("posso trocar produto", "manual", ["7 dias"]),
+        ("posso devolver um item", "manual", ["7 dias"]),
         ("quanto tem no caixa", "caixa", []),
         ("qual a velocidade da lua", "nenhuma", []),
     ],
 )
-def test_eval_comportamento_agente(tmp_path, pergunta, ferramenta, contido):
+def test_eval_comportamento_agente(tmp_path, monkeypatch, pergunta, ferramenta, contido):
+    def embedding_none(_):
+        return None
+
+    monkeypatch.setattr(agente.rag, "gerar_embedding", embedding_none)
+
     db_path = tmp_path / "mercado.db"
     preparar_banco(str(db_path))
     resultado = agente.responder_pergunta(
