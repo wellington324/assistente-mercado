@@ -377,21 +377,28 @@ def api_agente():
         return jsonify({"resposta": "Digite uma pergunta."}), 400
 
     resultado = responder_pergunta(pergunta, DB_PATH, MANUAL_PATH)
-    if resultado.get("ferramenta") == "nenhuma":
+    ferramenta = resultado.get("ferramenta")
+    precisa_confirmacao = resultado.get("precisa_confirmacao", False)
+    acao = resultado.get("acao")
+    detalhe = "proposta" if acao else "consulta"
+
+    if ferramenta == "nenhuma":
+        registrar_log_agente(pergunta, ferramenta, precisa_confirmacao, False, "sem resultado")
         return jsonify(
             {
                 "resposta": resultado.get("resposta"),
-                "ferramenta": resultado.get("ferramenta"),
-                "precisa_confirmacao": resultado.get("precisa_confirmacao", False),
+                "ferramenta": ferramenta,
+                "precisa_confirmacao": precisa_confirmacao,
             }
         ), 404
 
+    registrar_log_agente(pergunta, ferramenta, precisa_confirmacao, True, detalhe)
     return jsonify(
         {
             "resposta": resultado.get("resposta"),
-            "ferramenta": resultado.get("ferramenta"),
-            "precisa_confirmacao": resultado.get("precisa_confirmacao", False),
-            "acao": resultado.get("acao"),
+            "ferramenta": ferramenta,
+            "precisa_confirmacao": precisa_confirmacao,
+            "acao": acao,
         }
     )
 
@@ -402,12 +409,14 @@ def api_agente_confirmar():
     acao = dados.get("acao") or {}
 
     if acao.get("tipo") != "vender":
+        registrar_log_agente("confirmar venda", "venda", False, False, "tipo invalido")
         return jsonify({"erro": "Ação inválida."}), 400
 
     produto = acao.get("produto")
     quantidade = acao.get("quantidade")
 
     if not produto or not str(produto).strip():
+        registrar_log_agente("confirmar venda", "venda", False, False, "produto invalido")
         return jsonify({"erro": "Produto inválido."}), 400
 
     if (
@@ -415,6 +424,7 @@ def api_agente_confirmar():
         or isinstance(quantidade, bool)
         or quantidade <= 0
     ):
+        registrar_log_agente("confirmar venda", "venda", False, False, "quantidade invalida")
         return jsonify({"erro": "Quantidade inválida."}), 400
 
     conexao = sqlite3.connect(DB_PATH)
@@ -428,12 +438,14 @@ def api_agente_confirmar():
 
     if resultado is None:
         conexao.close()
+        registrar_log_agente("confirmar venda", "venda", False, False, "produto nao encontrado")
         return jsonify({"erro": "Produto não encontrado."}), 404
 
     preco, estoque = resultado
 
     if quantidade > estoque:
         conexao.close()
+        registrar_log_agente("confirmar venda", "venda", False, False, "estoque insuficiente")
         return jsonify({"erro": "Estoque insuficiente."}), 400
 
     cursor.execute(
@@ -453,6 +465,7 @@ def api_agente_confirmar():
     conexao.close()
 
     total = preco * quantidade
+    registrar_log_agente("confirmar venda", "venda", False, True, "venda executada")
     return jsonify(
         {
             "resposta": "Venda realizada.",
@@ -467,6 +480,32 @@ def api_agente_confirmar():
 @app.route("/api/caixa", methods=["GET"])
 def api_caixa():
     return jsonify({"caixa": ler_caixa()})
+
+
+def registrar_log_agente(pergunta, ferramenta, precisa_confirmacao, sucesso, detalhe):
+    try:
+        conexao = sqlite3.connect(DB_PATH)
+        cursor = conexao.cursor()
+        cursor.execute(
+            "CREATE TABLE IF NOT EXISTS logs_agente ("
+            "id INTEGER PRIMARY KEY, "
+            "criado_em TEXT, "
+            "pergunta TEXT, "
+            "ferramenta TEXT, "
+            "precisa_confirmacao INTEGER, "
+            "sucesso INTEGER, "
+            "detalhe TEXT)"
+        )
+        cursor.execute(
+            "INSERT INTO logs_agente "
+            "(criado_em, pergunta, ferramenta, precisa_confirmacao, sucesso, detalhe) "
+            "VALUES (datetime('now'), ?, ?, ?, ?, ?)",
+            (pergunta, ferramenta, int(bool(precisa_confirmacao)), int(bool(sucesso)), detalhe),
+        )
+        conexao.commit()
+        conexao.close()
+    except sqlite3.Error:
+        pass
 
 
 def inicializar_banco():
@@ -484,6 +523,16 @@ def inicializar_banco():
         "CREATE TABLE IF NOT EXISTS caixa ("
         "id INTEGER PRIMARY KEY, "
         "valor REAL)"
+    )
+    cursor.execute(
+        "CREATE TABLE IF NOT EXISTS logs_agente ("
+        "id INTEGER PRIMARY KEY, "
+        "criado_em TEXT, "
+        "pergunta TEXT, "
+        "ferramenta TEXT, "
+        "precisa_confirmacao INTEGER, "
+        "sucesso INTEGER, "
+        "detalhe TEXT)"
     )
     cursor.execute(
         "INSERT OR IGNORE INTO caixa (id, valor) VALUES (1, 0)"

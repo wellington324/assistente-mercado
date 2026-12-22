@@ -381,3 +381,64 @@ def test_agente_confirmar_produto_inexistente_retorna_404():
     )
     assert resposta.status_code == 404
     assert resposta.get_json()["erro"] == "Produto não encontrado."
+
+
+def _ultimos_logs():
+    conexao = __import__("sqlite3").connect(app.DB_PATH)
+    cursor = conexao.cursor()
+    cursor.execute(
+        "SELECT pergunta, ferramenta, precisa_confirmacao, sucesso, detalhe "
+        "FROM logs_agente ORDER BY id DESC LIMIT 1"
+    )
+    linha = cursor.fetchone()
+    conexao.close()
+    return linha
+
+
+def test_log_pergunta_produto_sucesso():
+    client = flask_app.test_client()
+    resposta = client.post(
+        "/api/agente",
+        json={"pergunta": "quanto custa o arroz"},
+    )
+    assert resposta.status_code == 200
+    pergunta, ferramenta, precisa_confirmacao, sucesso, detalhe = _ultimos_logs()
+    assert ferramenta == "produto"
+    assert sucesso == 1
+    assert precisa_confirmacao == 0
+
+
+def test_log_pergunta_nenhuma():
+    client = flask_app.test_client()
+    resposta = client.post(
+        "/api/agente",
+        json={"pergunta": "qual a velocidade da lua"},
+    )
+    assert resposta.status_code == 404
+    pergunta, ferramenta, precisa_confirmacao, sucesso, detalhe = _ultimos_logs()
+    assert ferramenta == "nenhuma"
+    assert sucesso == 0
+
+
+def test_log_confirmacao_venda_sucesso():
+    client = flask_app.test_client()
+    resposta = client.post(
+        "/api/agente/confirmar",
+        json={"acao": {"tipo": "vender", "produto": "leite", "quantidade": 1}},
+    )
+    assert resposta.status_code == 200
+    pergunta, ferramenta, precisa_confirmacao, sucesso, detalhe = _ultimos_logs()
+    assert ferramenta == "venda"
+    assert sucesso == 1
+
+
+def test_log_confirmacao_invalida_sucesso_falso():
+    client = flask_app.test_client()
+    resposta = client.post(
+        "/api/agente/confirmar",
+        json={"acao": {"tipo": "vender", "produto": "leite", "quantidade": 0}},
+    )
+    assert resposta.status_code == 400
+    pergunta, ferramenta, precisa_confirmacao, sucesso, detalhe = _ultimos_logs()
+    assert ferramenta == "venda"
+    assert sucesso == 0
