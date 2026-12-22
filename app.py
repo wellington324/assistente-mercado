@@ -1,6 +1,7 @@
 import os
 import sqlite3
-from flask import Flask, render_template, request, redirect, url_for, flash, jsonify
+from flask import Flask, render_template, request, redirect, url_for, flash, jsonify, session
+from werkzeug.security import check_password_hash
 
 from llm_client import perguntar_llm
 from rag import carregar_trechos, buscar_trecho, buscar_trecho_semantico
@@ -8,6 +9,29 @@ from agente import responder_pergunta
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET_KEY", "dev-local-only")
+
+ADMIN_USER = os.environ.get("MERCADO_ADMIN_USER", "admin")
+ADMIN_PASSWORD_HASH = os.environ.get(
+    "MERCADO_ADMIN_PASSWORD_HASH",
+    "scrypt:32768:8:1$KQAbsuFExZiTe4E6$beca6beab0c65da2037600431c0bddf77ad7dcc322a5cae1ef61a1c8896adc5205ddb3226cfebc5b3ca1f999d4f49db81ad9537490733361c43ec484d052ed78",
+)
+# AVISO: o hash acima é apenas para desenvolvimento local (senha "admin123").
+# Em produção, defina MERCADO_ADMIN_USER e MERCADO_ADMIN_PASSWORD_HASH
+# com valores reais e nunca armazene senhas em texto puro.
+
+
+def login_required(view):
+    def wrapper(*args, **kwargs):
+        if not session.get("usuario"):
+            if request.path.startswith("/api/"):
+                return jsonify({"erro": "Login necessário."}), 401
+            flash("Faça login para continuar.")
+            return redirect(url_for("login", next=request.path))
+        return view(*args, **kwargs)
+
+    wrapper.__name__ = view.__name__
+    return wrapper
+
 
 DB_PATH = os.path.join(
     os.path.dirname(os.path.abspath(__file__)),
@@ -45,10 +69,31 @@ def ler_caixa():
 def index():
     produtos = ler_produtos()
     caixa = ler_caixa()
-    return render_template("index.html", produtos=produtos, caixa=caixa)
+    return render_template("index.html", produtos=produtos, caixa=caixa, usuario=session.get("usuario"))
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        usuario = request.form.get("usuario", "")
+        senha = request.form.get("senha", "")
+        if usuario == ADMIN_USER and check_password_hash(ADMIN_PASSWORD_HASH, senha):
+            session["usuario"] = usuario
+            next_url = request.form.get("next") or request.args.get("next") or url_for("index")
+            return redirect(next_url)
+        flash("Usuário ou senha inválidos.")
+    return render_template("login.html", next=request.args.get("next", ""))
+
+
+@app.route("/logout")
+def logout():
+    session.pop("usuario", None)
+    flash("Você saiu.")
+    return redirect(url_for("index"))
 
 
 @app.route("/vender", methods=["POST"])
+@login_required
 def vender():
     nome = request.form.get("nome")
     quantidade = int(request.form.get("quantidade", 0))
@@ -90,6 +135,7 @@ def vender():
 
 
 @app.route("/cadastrar", methods=["POST"])
+@login_required
 def cadastrar():
     nome = request.form.get("nome")
     preco = float(request.form.get("preco", 0))
@@ -116,6 +162,7 @@ def cadastrar():
 
 
 @app.route("/entrada", methods=["POST"])
+@login_required
 def entrada():
     nome = request.form.get("nome")
     quantidade = int(request.form.get("quantidade", 0))
@@ -141,6 +188,7 @@ def entrada():
 
 
 @app.route("/fechar-caixa", methods=["POST"])
+@login_required
 def fechar_caixa():
     conexao = sqlite3.connect(DB_PATH)
     cursor = conexao.cursor()
@@ -189,6 +237,9 @@ def api_produto_por_nome(nome):
 
 @app.route("/api/vender", methods=["POST"])
 def api_vender():
+    if not session.get("usuario"):
+        return jsonify({"erro": "Login necessário."}), 401
+
     dados = request.get_json(silent=True) or {}
     nome = dados.get("nome")
     quantidade = dados.get("quantidade")
@@ -407,6 +458,9 @@ def api_agente():
 
 @app.route("/api/agente/confirmar", methods=["POST"])
 def api_agente_confirmar():
+    if not session.get("usuario"):
+        return jsonify({"erro": "Login necessário."}), 401
+
     dados = request.get_json(silent=True) or {}
     acao = dados.get("acao") or {}
 

@@ -11,6 +11,7 @@ Este é um projeto **fictício de estudo de IA aplicada**. Não é um mercado re
 - Agente (`agente.py`) com ferramentas de produto, manual, caixa e venda proposta
 - Logs do agente (`logs_agente`) registrando perguntas e resultados
 - Evals de comportamento (`tests/test_evals.py`) validando respostas do agente
+- Login e permissões (`/login`, `/logout`, sessão Flask) protegendo rotas de escrita
 
 ## Como os dados e regras funcionam
 
@@ -21,6 +22,15 @@ Este é um projeto **fictício de estudo de IA aplicada**. Não é um mercado re
 ## Venda só com confirmação humana
 
 O agente pode *propor* uma venda (`precisa_confirmacao: true` com `acao`), mas não a executa. A venda só acontece ao confirmar em `/api/agente/confirmar`.
+
+## Login e permissões
+
+O acesso às rotas que alteram dados exige login:
+
+- Usuário admin vem das variáveis `MERCADO_ADMIN_USER` e `MERCADO_ADMIN_PASSWORD_HASH`.
+- Para desenvolvimento local, fallback: usuário `admin`, senha `admin123` (armazenada como hash, nunca em texto puro).
+- Rotas protegidas: POST `/vender`, `/cadastrar`, `/entrada`, `/fechar-caixa` (web) e POST `/api/vender`, `/api/agente/confirmar` (API).
+- Consultas livres (sem login): GET `/`, `/api/produtos`, `/api/produtos/<nome>`, `/api/caixa`, POST `/api/perguntar`, POST `/api/agente`.
 
 ## Como rodar
 
@@ -37,7 +47,7 @@ Abra o navegador em: http://127.0.0.1:5000/
 python -m pytest
 ```
 
-Atualmente são 62 testes.
+Atualmente são 68 testes.
 
 ## Rotas principais
 
@@ -51,6 +61,8 @@ Atualmente são 62 testes.
 | `/api/perguntar` | POST | Assistente: produto/sinônimos, RAG e LLM local opcional |
 | `/api/agente` | POST | Agente; pode propor venda sem executá-la |
 | `/api/agente/confirmar` | POST | Executa uma venda proposta (com confirmação) |
+| `/login` | GET/POST | Formulário de login (usuário/senha) |
+| `/logout` | GET | Encerra sessão do usuário |
 
 ## Estrutura de arquivos principais
 
@@ -69,4 +81,4 @@ Atualmente são 62 testes.
 ## Próximos passos
 
 - Revisar o código linha por linha
-- Implementar login/permissões e ambiente de produção
+- Implementar ambiente de produção

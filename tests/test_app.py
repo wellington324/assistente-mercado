@@ -7,6 +7,18 @@ import rag
 from app import app as flask_app
 
 
+def fazer_login(client):
+    client.post(
+        "/login",
+        data={"usuario": "admin", "senha": "admin123"},
+        follow_redirects=True,
+    )
+
+
+def fazer_logout(client):
+    client.get("/logout")
+
+
 def setup_function(function):
     tmp_fd, tmp_path = tempfile.mkstemp(suffix=".db")
     os.close(tmp_fd)
@@ -76,6 +88,7 @@ def test_perguntar_pizza_retorna_404_nao_encontrado(monkeypatch):
 
 def test_vender_leite_um_conferindo_total_e_caixa():
     client = flask_app.test_client()
+    fazer_login(client)
     resposta = client.post(
         "/api/vender",
         json={"nome": "leite", "quantidade": 1},
@@ -91,6 +104,7 @@ def test_vender_leite_um_conferindo_total_e_caixa():
 
 def test_vender_quantidade_texto_retorna_400():
     client = flask_app.test_client()
+    fazer_login(client)
     resposta = client.post(
         "/api/vender",
         json={"nome": "leite", "quantidade": "um"},
@@ -101,6 +115,7 @@ def test_vender_quantidade_texto_retorna_400():
 
 def test_vender_quantidade_zero_retorna_400():
     client = flask_app.test_client()
+    fazer_login(client)
     resposta = client.post(
         "/api/vender",
         json={"nome": "leite", "quantidade": 0},
@@ -111,6 +126,7 @@ def test_vender_quantidade_zero_retorna_400():
 
 def test_vender_nome_vazio_retorna_400():
     client = flask_app.test_client()
+    fazer_login(client)
     resposta = client.post(
         "/api/vender",
         json={"nome": "", "quantidade": 1},
@@ -264,24 +280,6 @@ def test_perguntar_rag_troca(monkeypatch):
     assert dados["fonte"] == "manual_mercado.md"
 
 
-def test_perguntar_rag_troca(monkeypatch):
-    def fake_perguntar_llm(prompt):
-        raise AssertionError("LLM não deveria ser chamado para RAG")
-
-    monkeypatch.setattr(app, "perguntar_llm", fake_perguntar_llm)
-
-    client = flask_app.test_client()
-    resposta = client.post(
-        "/api/perguntar",
-        json={"pergunta": "posso trocar produto"},
-    )
-    assert resposta.status_code == 200
-    dados = resposta.get_json()
-    assert dados["secao"] == "Troca de produtos"
-    assert "7 dias" in dados["resposta"]
-    assert dados["fonte"] == "manual_mercado.md"
-
-
 def test_agente_arroz_produto():
     client = flask_app.test_client()
     resposta = client.post(
@@ -353,6 +351,7 @@ def test_agente_proposta_venda_leite(tmp_path):
 
 def test_agente_confirmar_vende_leite():
     client = flask_app.test_client()
+    fazer_login(client)
     resposta = client.post(
         "/api/agente/confirmar",
         json={"acao": {"tipo": "vender", "produto": "leite", "quantidade": 2}},
@@ -374,6 +373,7 @@ def test_agente_confirmar_vende_leite():
 
 def test_agente_confirmar_quantidade_invalida_retorna_400():
     client = flask_app.test_client()
+    fazer_login(client)
     resposta = client.post(
         "/api/agente/confirmar",
         json={"acao": {"tipo": "vender", "produto": "leite", "quantidade": 0}},
@@ -384,6 +384,7 @@ def test_agente_confirmar_quantidade_invalida_retorna_400():
 
 def test_agente_confirmar_produto_inexistente_retorna_404():
     client = flask_app.test_client()
+    fazer_login(client)
     resposta = client.post(
         "/api/agente/confirmar",
         json={"acao": {"tipo": "vender", "produto": "melancia", "quantidade": 1}},
@@ -436,6 +437,7 @@ def test_log_pergunta_nenhuma(monkeypatch):
 
 def test_log_confirmacao_venda_sucesso():
     client = flask_app.test_client()
+    fazer_login(client)
     resposta = client.post(
         "/api/agente/confirmar",
         json={"acao": {"tipo": "vender", "produto": "leite", "quantidade": 1}},
@@ -448,11 +450,120 @@ def test_log_confirmacao_venda_sucesso():
 
 def test_log_confirmacao_invalida_sucesso_falso():
     client = flask_app.test_client()
+    fazer_login(client)
     resposta = client.post(
         "/api/agente/confirmar",
         json={"acao": {"tipo": "vender", "produto": "leite", "quantidade": 0}},
     )
     assert resposta.status_code == 400
+    assert resposta.get_json()["erro"] == "Quantidade inválida."
     pergunta, ferramenta, precisa_confirmacao, sucesso, detalhe = _ultimos_logs()
     assert ferramenta == "venda"
     assert sucesso == 0
+
+
+def test_api_vender_deslogado_retorna_401_e_nao_altera_banco():
+    client = flask_app.test_client()
+    antes = _qtd_produto("leite")
+    resposta = client.post(
+        "/api/vender",
+        json={"nome": "leite", "quantidade": 1},
+    )
+    assert resposta.status_code == 401
+    assert resposta.get_json()["erro"] == "Login necessário."
+    depois = _qtd_produto("leite")
+    assert antes == depois
+
+
+def test_api_agente_confirmar_deslogado_retorna_401_e_nao_altera_banco():
+    client = flask_app.test_client()
+    antes = _qtd_produto("leite")
+    resposta = client.post(
+        "/api/agente/confirmar",
+        json={"acao": {"tipo": "vender", "produto": "leite", "quantidade": 1}},
+    )
+    assert resposta.status_code == 401
+    assert resposta.get_json()["erro"] == "Login necessário."
+    depois = _qtd_produto("leite")
+    assert antes == depois
+
+
+def _qtd_produto(nome):
+    conexao = __import__("sqlite3").connect(app.DB_PATH)
+    cursor = conexao.cursor()
+    cursor.execute("SELECT quantidade FROM produtos WHERE nome = ?", (nome,))
+    valor = cursor.fetchone()[0]
+    conexao.close()
+    return valor
+
+
+def test_login_errado_nao_autentica():
+    client = flask_app.test_client()
+    resposta = client.post(
+        "/login",
+        data={"usuario": "admin", "senha": "senha_errada"},
+        follow_redirects=True,
+    )
+    assert resposta.status_code == 200
+    # Sem login, /api/vender deve continuar bloqueado
+    resposta_venda = client.post(
+        "/api/vender",
+        json={"nome": "leite", "quantidade": 1},
+    )
+    assert resposta_venda.status_code == 401
+
+
+def test_login_certo_autentica_e_permite_vender():
+    client = flask_app.test_client()
+    resposta = client.post(
+        "/login",
+        data={"usuario": "admin", "senha": "admin123"},
+        follow_redirects=True,
+    )
+    assert resposta.status_code == 200
+
+    resposta_venda = client.post(
+        "/api/vender",
+        json={"nome": "leite", "quantidade": 1},
+    )
+    assert resposta_venda.status_code == 200
+    assert resposta_venda.get_json()["mensagem"] == "Venda realizada."
+
+
+def test_logout_volta_a_bloquear_vender():
+    client = flask_app.test_client()
+    fazer_login(client)
+    resposta_logout = client.get("/logout")
+    assert resposta_logout.status_code == 302
+
+    resposta_venda = client.post(
+        "/api/vender",
+        json={"nome": "leite", "quantidade": 1},
+    )
+    assert resposta_venda.status_code == 401
+
+
+def test_consultas_livre_funcionam_deslogado():
+    client = flask_app.test_client()
+
+    resposta = client.get("/api/produtos")
+    assert resposta.status_code == 200
+
+    resposta = client.get("/api/produtos/arroz")
+    assert resposta.status_code == 200
+
+    resposta = client.get("/api/caixa")
+    assert resposta.status_code == 200
+
+    resposta = client.post(
+        "/api/perguntar",
+        json={"pergunta": "quanto custa o arroz"},
+    )
+    assert resposta.status_code == 200
+
+    resposta = client.post(
+        "/api/agente",
+        json={"pergunta": "quanto custa o arroz"},
+    )
+    assert resposta.status_code == 200
+

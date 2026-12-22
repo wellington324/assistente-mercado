@@ -8,6 +8,15 @@
 <body>
     <h1>Produtos</h1>
 
+    <div class="usuario-bar" style="margin-bottom: 20px;">
+        {% if usuario %}
+            <span>Logado como: <strong>{{ usuario }}</strong></span>
+            <a href="{{ url_for('logout') }}" style="margin-left: 15px;">Sair</a>
+        {% else %}
+            <a href="{{ url_for('login') }}">Entrar</a>
+        {% endif %}
+    </div>
+
     <p class="caixa">Caixa do dia: R$ {{ '%.2f' % caixa }}</p>
 
     {% with messages = get_flashed_messages() %}
