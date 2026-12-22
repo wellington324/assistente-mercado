@@ -217,3 +217,39 @@ def test_perguntar_refri_sem_llm(monkeypatch):
     assert dados["preco"] == 6.50
     assert dados["quantidade"] == 24
     assert len(chamado) == 0
+
+
+def test_perguntar_rag_horario(monkeypatch):
+    def fake_perguntar_llm(prompt):
+        raise AssertionError("LLM não deveria ser chamado para RAG")
+
+    monkeypatch.setattr(app, "perguntar_llm", fake_perguntar_llm)
+
+    client = flask_app.test_client()
+    resposta = client.post(
+        "/api/perguntar",
+        json={"pergunta": "qual horário domingo"},
+    )
+    assert resposta.status_code == 200
+    dados = resposta.get_json()
+    assert dados["secao"] == "Horário de funcionamento"
+    assert "13h" in dados["resposta"]
+    assert dados["fonte"] == "manual_mercado.md"
+
+
+def test_perguntar_rag_troca(monkeypatch):
+    def fake_perguntar_llm(prompt):
+        raise AssertionError("LLM não deveria ser chamado para RAG")
+
+    monkeypatch.setattr(app, "perguntar_llm", fake_perguntar_llm)
+
+    client = flask_app.test_client()
+    resposta = client.post(
+        "/api/perguntar",
+        json={"pergunta": "posso trocar produto"},
+    )
+    assert resposta.status_code == 200
+    dados = resposta.get_json()
+    assert dados["secao"] == "Troca de produtos"
+    assert "7 dias" in dados["resposta"]
+    assert dados["fonte"] == "manual_mercado.md"

@@ -3,6 +3,7 @@ import sqlite3
 from flask import Flask, render_template, request, redirect, url_for, flash, jsonify
 
 from llm_client import perguntar_llm
+from rag import carregar_trechos, buscar_trecho
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET_KEY", "dev-local-only")
@@ -10,6 +11,11 @@ app.secret_key = os.environ.get("FLASK_SECRET_KEY", "dev-local-only")
 DB_PATH = os.path.join(
     os.path.dirname(os.path.abspath(__file__)),
     "mercado.db"
+)
+
+MANUAL_PATH = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)),
+    "manual_mercado.md"
 )
 
 
@@ -299,6 +305,23 @@ def api_perguntar():
                             "quantidade": quantidade,
                         }
                     )
+
+    trechos = []
+    if os.path.exists(MANUAL_PATH):
+        try:
+            trechos = carregar_trechos(MANUAL_PATH)
+        except (OSError, UnicodeDecodeError):
+            trechos = []
+
+    trecho = buscar_trecho(pergunta, trechos)
+    if trecho is not None:
+        return jsonify(
+            {
+                "resposta": trecho["texto"],
+                "fonte": "manual_mercado.md",
+                "secao": trecho["titulo"],
+            }
+        )
 
     nomes_listagem = "\n".join(f"- {nome}" for nome in nomes)
     prompt = (
