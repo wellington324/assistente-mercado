@@ -24,6 +24,7 @@ def setup_function(function):
     os.close(tmp_fd)
     app.DB_PATH = tmp_path
     app.inicializar_banco()
+    app.rate_limiter.reset()
     function.tmp_path = tmp_path
 
 
@@ -573,4 +574,74 @@ def test_consultas_livre_funcionam_deslogado():
         json={"pergunta": "quanto custa o arroz"},
     )
     assert resposta.status_code == 200
+
+
+def test_rate_limite_login_bloqueia_apos_5_tentativas():
+    app.rate_limiter.reset()
+    client = flask_app.test_client()
+
+    for _ in range(5):
+        resposta = client.post(
+            "/login",
+            data={"usuario": "admin", "senha": "errada"},
+        )
+        assert resposta.status_code in (200, 401)
+
+    resposta = client.post(
+        "/login",
+        data={"usuario": "admin", "senha": "errada"},
+    )
+    assert resposta.status_code == 429
+    assert resposta.get_json()["erro"]
+
+
+def test_rate_limite_agente_bloqueia_apos_30_requisicoes():
+    app.rate_limiter.reset()
+    client = flask_app.test_client()
+
+    for _ in range(30):
+        resposta = client.post(
+            "/api/agente",
+            json={"pergunta": "quanto custa o arroz"},
+        )
+        assert resposta.status_code == 200
+
+    resposta = client.post(
+        "/api/agente",
+        json={"pergunta": "quanto custa o arroz"},
+    )
+    assert resposta.status_code == 429
+    assert resposta.get_json()["erro"]
+
+
+def test_cabecalhos_seguracao_presentes():
+    client = flask_app.test_client()
+    resposta = client.get("/health")
+    assert resposta.status_code == 200
+    assert resposta.headers["X-Content-Type-Options"] == "nosniff"
+    assert resposta.headers["X-Frame-Options"] == "DENY"
+    assert resposta.headers["Referrer-Policy"] == "same-origin"
+    assert "Content-Security-Policy" in resposta.headers
+
+
+def test_health_continuar_livre_sem_rate_limit():
+    app.rate_limiter.reset()
+    client = flask_app.test_client()
+
+    resposta = client.get("/health")
+    assert resposta.status_code == 200
+    assert resposta.get_json() == {"status": "ok"}
+
+
+def test_cookies_sessao_httponly_samesite():
+    client = flask_app.test_client()
+    resposta = client.post(
+        "/login",
+        data={"usuario": "admin", "senha": "admin123"},
+        follow_redirects=False,
+    )
+    set_cookie = resposta.headers.get("Set-Cookie", "")
+    assert "session=" in set_cookie
+    assert "HttpOnly" in set_cookie
+    assert "SameSite=Lax" in set_cookie
 

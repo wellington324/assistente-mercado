@@ -1,5 +1,6 @@
 import os
 import sqlite3
+import time
 from flask import Flask, render_template, request, redirect, url_for, flash, jsonify, session
 from werkzeug.security import check_password_hash
 
@@ -8,16 +9,95 @@ from rag import carregar_trechos, buscar_trecho, buscar_trecho_semantico
 from agente import responder_pergunta
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("FLASK_SECRET_KEY", "dev-local-only")
 
-ADMIN_USER = os.environ.get("MERCADO_ADMIN_USER", "admin")
-ADMIN_PASSWORD_HASH = os.environ.get(
-    "MERCADO_ADMIN_PASSWORD_HASH",
-    "scrypt:32768:8:1$KQAbsuFExZiTe4E6$beca6beab0c65da2037600431c0bddf77ad7dcc322a5cae1ef61a1c8896adc5205ddb3226cfebc5b3ca1f999d4f49db81ad9537490733361c43ec484d052ed78",
+APP_ENV = os.environ.get("APP_ENV", "development")
+
+_secret_key = os.environ.get("FLASK_SECRET_KEY")
+_admin_user = os.environ.get("MERCADO_ADMIN_USER")
+_admin_hash = os.environ.get("MERCADO_ADMIN_PASSWORD_HASH")
+
+if APP_ENV == "production":
+    if not _secret_key:
+        raise RuntimeError("FLASK_SECRET_KEY é obrigatório quando APP_ENV=production")
+    if not _admin_user:
+        raise RuntimeError("MERCADO_ADMIN_USER é obrigatório quando APP_ENV=production")
+    if not _admin_hash:
+        raise RuntimeError("MERCADO_ADMIN_PASSWORD_HASH é obrigatório quando APP_ENV=production")
+    app.secret_key = _secret_key
+    ADMIN_USER = _admin_user
+    ADMIN_PASSWORD_HASH = _admin_hash
+else:
+    app.secret_key = _secret_key or "dev-local-only"
+    ADMIN_USER = _admin_user or "admin"
+    ADMIN_PASSWORD_HASH = _admin_hash or (
+        "scrypt:32768:8:1$KQAbsuFExZiTe4E6$beca6beab0c65da2037600431c0bddf77ad7dcc322a5cae1ef61a1c8896adc5205ddb3226cfebc5b3ca1f999d4f49db81ad9537490733361c43ec484d052ed78"
+    )
+
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = os.environ.get("SESSION_COOKIE_SECURE", "0") == "1"
+
+
+class RateLimiter:
+    def __init__(self, clock=None):
+        self.clock = clock or time.time
+        self._buckets = {}
+
+    def is_allowed(self, key, max_requests, window_seconds):
+        now = self.clock()
+        cutoff = now - window_seconds
+        timestamps = [t for t in self._buckets.get(key, []) if t > cutoff]
+        if len(timestamps) >= max_requests:
+            self._buckets[key] = timestamps
+            return False
+        timestamps.append(now)
+        self._buckets[key] = timestamps
+        return True
+
+    def reset(self):
+        self._buckets = {}
+
+
+rate_limiter = RateLimiter()
+
+CSP = (
+    "default-src 'self'; "
+    "script-src 'self' 'unsafe-inline'; "
+    "style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data:; "
+    "connect-src 'self'; "
+    "base-uri 'self';"
 )
-# AVISO: o hash acima é apenas para desenvolvimento local (senha "admin123").
-# Em produção, defina MERCADO_ADMIN_USER e MERCADO_ADMIN_PASSWORD_HASH
-# com valores reais e nunca armazene senhas em texto puro.
+
+
+@app.after_request
+def _security_headers(response):
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "same-origin"
+    response.headers["Content-Security-Policy"] = CSP
+    return response
+
+
+@app.before_request
+def _rate_limit():
+    ip = request.remote_addr or "unknown"
+    path = request.path
+    method = request.method
+
+    if path == "/login" and method == "POST":
+        if not rate_limiter.is_allowed(f"login:{ip}", 5, 300):
+            return (
+                jsonify({"erro": "Muitas tentativas de login. Tente novamente em 5 minutos."}),
+                429,
+            )
+
+    if path in ("/api/agente", "/api/perguntar") and method == "POST":
+        if not rate_limiter.is_allowed(f"api:{ip}", 30, 60):
+            return (
+                jsonify({"erro": "Muitas requisições. Tente novamente em 1 minuto."}),
+                429,
+            )
 
 
 def login_required(view):

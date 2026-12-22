@@ -14,6 +14,22 @@ Este é um projeto **fictício de estudo de IA aplicada**. Não é um mercado re
 - Dashboard web monocromático premium (preto/branco/cinza) com KPIs de caixa, produtos cadastrados, itens em estoque e estoque baixo; console do agente IA com confirmação humana; e filtros de produtos por nome e status (Todos / Estoque baixo / OK)
 - Login e permissões (`/login`, `/logout`, sessão Flask) protegendo rotas de escrita
 
+## Camada de segurança
+
+- **Rate limit em memória por IP** (sem banco):
+  - POST `/login`: no máximo 5 tentativas a cada 5 minutos; excedido retorna 429.
+  - POST `/api/agente` e POST `/api/perguntar`: no máximo 30 pedidos por minuto; excedido retorna 429.
+- **Cabeçalhos de segurança** em todas as respostas:
+  - `X-Content-Type-Options: nosniff`
+  - `X-Frame-Options: DENY`
+  - `Referrer-Policy: same-origin`
+  - `Content-Security-Policy` compatível com CSS/JS inline do dashboard.
+- **Cookies de sessão**: `HttpOnly`, `SameSite=Lax` e `Secure` controlado por `SESSION_COOKIE_SECURE`.
+- **Modo produção (`APP_ENV=production`)**:
+  - Exige `FLASK_SECRET_KEY`, `MERCADO_ADMIN_USER` e `MERCADO_ADMIN_PASSWORD_HASH` reais.
+  - Não aceita fallback `admin`/`admin123`.
+  - Falha na inicialização com erro claro se faltar configuração.
+
 ## Como os dados e regras funcionam
 
 - Preço e estoque vêm do SQLite.
@@ -54,9 +70,11 @@ waitress-serve --host=127.0.0.1 --port=5000 app:app
 Defina as variáveis de ambiente em `.env` (copie de `.env.example`) antes de rodar:
 
 ```powershell
+$env:APP_ENV="production"
 $env:FLASK_SECRET_KEY="sua-chave-secreta"
 $env:MERCADO_ADMIN_USER="admin"
 $env:MERCADO_ADMIN_PASSWORD_HASH="scrypt:..."
+$env:SESSION_COOKIE_SECURE="1"
 $env:HOST="127.0.0.1"
 $env:PORT="5000"
 $env:FLASK_DEBUG="0"
@@ -70,7 +88,7 @@ $env:FLASK_DEBUG="0"
 python -m pytest
 ```
 
-Atualmente são 69 testes.
+Atualmente são 74 testes.
 
 ## Rotas principais
 
